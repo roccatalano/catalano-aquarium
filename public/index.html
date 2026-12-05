@@ -25,6 +25,29 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
 .cap{position:absolute;left:16px;top:16px;right:16px;max-width:330px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;pointer-events:none}
 .cap h1{font:700 1.1rem/1.2 var(--display);margin:0 0 2px}
 .cap p{margin:0;font-size:.88rem;color:var(--muted)}
+#app{height:100%}
+#view{position:absolute;inset:0;overflow:hidden}
+#panel{position:absolute;inset:0;pointer-events:none}
+#panel>*{pointer-events:auto}
+#panel>.cap{pointer-events:none}
+.list{position:absolute;left:0;right:0;bottom:12px;display:flex;gap:8px;overflow-x:auto;padding:0 16px;justify-content:safe center}
+.row{flex:none;display:flex;align-items:center;gap:10px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 14px 6px 6px;color:var(--text);cursor:pointer;font:inherit;min-width:0}
+.row img{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none}
+.row span{display:flex;flex-direction:column;line-height:1.25;font-size:.92rem;min-width:0}
+.row b{font-weight:600}
+.row small{color:var(--muted)}
+/* Upright phone: whole tank across the top, list and cards underneath */
+@media (orientation:portrait) and (max-width:700px){
+  #app{display:flex;flex-direction:column}
+  #view{position:relative;inset:auto;flex:none;height:min(44%,66vw)}
+  #panel{position:relative;inset:auto;flex:1;min-height:0;overflow-y:auto;pointer-events:auto;padding:14px 16px 28px;display:flex;flex-direction:column;gap:12px}
+  #panel>.cap{position:static;max-width:none;background:none;border:0;padding:0}
+  .cap h1{font-size:1.35rem}
+  .list{position:static;flex-direction:column;overflow:visible;padding:0}
+  .row{padding:8px 14px 8px 8px}
+  .row img{width:52px;height:52px}
+  #panel>.card{position:relative;inset:auto;margin:0;max-width:none;max-height:none;overflow:visible;border-bottom:2px solid var(--gold);border-radius:18px;box-shadow:none;flex:none}
+}
 .tag{position:absolute;left:0;top:0;font:600 .8rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;cursor:pointer;will-change:transform}
 .tag.sel{background:var(--gold);border-color:var(--gold);color:#1b1206}
 .card{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:56%;overflow:auto;background:linear-gradient(170deg,#143f63,#0a2032 65%);border:2px solid var(--gold);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px 20px;display:flex;flex-direction:column;gap:10px;box-shadow:0 -12px 40px rgba(0,0,0,.5);animation:up .3s ease-out}
@@ -66,12 +89,17 @@ form button:disabled{opacity:.6}
 </style>
 </head>
 <body>
+<div id="app">
+<div id="view">
 <canvas id="stage" role="img" aria-label="A 3D model of the family aquarium with five goldfish swimming among driftwood and plants"></canvas>
 <div id="tags"></div>
+</div>
+<div id="panel">
 <div class="cap" id="cap">
   <h1>The Catalano Aquarium in 3D</h1>
-  <p>Tap a fish to meet it. Drag to look around, pinch or scroll to zoom.</p>
+  <p>Tap a fish to meet it. Drag the tank to look around, pinch to zoom.</p>
 </div>
+<div class="list" id="list" aria-label="The fish"></div>
 <aside class="card" id="card" hidden aria-live="polite" aria-labelledby="c-title">
   <button class="x" id="close" type="button" aria-label="Close and go back to the whole tank">×</button>
   <div class="top">
@@ -110,6 +138,8 @@ form button:disabled{opacity:.6}
     <div><dt>Joined</dt><dd>5 Dec 2026</dd></div>
   </dl>
 </aside>
+</div>
+</div>
 <div class="lb" id="lb" hidden>
   <img id="lb-img" alt="">
   <p id="lb-cap"></p>
@@ -399,8 +429,12 @@ Object.assign(school[3],{id:'peach',look:'Pale peach pearlscale',kind:'Pearlscal
   blurb:'Round, golf-ball body. Each scale is domed, so the fish looks like it is covered in rows of pearls.',spot:'The palest fish in the tank, with a big dark eye.',name:'',by:''});
 Object.assign(school[4],{id:'celestial',look:'Celestial eye',kind:'Celestial eye goldfish',photo:'img/slim.jpg',size:'4–5 cm',adult:'12–15 cm',
   blurb:'Eyes that turn upward and no fin on its back. Bred in China in the 1700s and also called the stargazer.',spot:'Slim orange body, no fin on its back, and eyes that point up.',name:'',by:''});
-school.forEach((F,i)=>{const b=document.createElement('button');b.type='button';b.className='tag';b.addEventListener('click',()=>select(i));$('tags').appendChild(b);F.tag=b});
-function labels(){school.forEach(F=>{F.tag.textContent=F.name||'?';F.tag.setAttribute('aria-label',F.name?'Meet '+F.name:'Meet the unnamed '+F.look.toLowerCase())})}
+school.forEach((F,i)=>{const b=document.createElement('button');b.type='button';b.className='tag';b.addEventListener('click',()=>select(i));$('tags').appendChild(b);F.tag=b;
+  const r=document.createElement('button');r.type='button';r.className='row';r.addEventListener('click',()=>select(i));$('list').appendChild(r);F.row=r});
+function labels(){school.forEach(F=>{F.tag.textContent=F.name||'?';F.tag.setAttribute('aria-label',F.name?'Meet '+F.name:'Meet the unnamed '+F.look.toLowerCase());
+  const im=document.createElement('img'),sp=document.createElement('span'),b=document.createElement('b'),sm=document.createElement('small');
+  im.src=F.photo;im.alt='';b.textContent=F.name||'Not named yet';sm.textContent=F.look;sp.append(b,sm);F.row.replaceChildren(im,sp)})}
+const stacked=matchMedia('(orientation:portrait) and (max-width:700px)');
 function fillCard(F){
   $('c-photo').src=F.photo;$('c-photo').alt='Photo of the '+F.look.toLowerCase();
   $('c-badge').textContent=F.name?(F.sample?'Placeholder name':'Named'):'Not named yet';$('c-badge').className='badge'+(F.name?'':' open');
@@ -479,7 +513,7 @@ $('lb-close').addEventListener('click',closePhoto);$('lb').addEventListener('cli
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),V=(x,y,z)=>new THREE.Vector3(x,y,z);
 let tw=null,zoomTo=0;
 function homePose(){
-  const vf=THREE.MathUtils.degToRad(camera.fov)/2,dH=(TH+2.6)/2/Math.tan(vf),dW=(TW+1.4)/2/(Math.tan(vf)*camera.aspect),d=(camera.aspect>1.25?Math.max(dH,dW):dH)+TD/2;
+  const vf=THREE.MathUtils.degToRad(camera.fov)/2,dH=(TH+2.6)/2/Math.tan(vf),dW=(TW+1.4)/2/(Math.tan(vf)*camera.aspect),d=Math.max(dH,dW)+TD/2;
   return{p:V(0,TH/2+.6,d),t:V(0,TH/2+.2,0),d};
 }
 function tankLimits(){const d=homePose().d;controls.minAzimuthAngle=-1;controls.maxAzimuthAngle=1;controls.minDistance=5;controls.maxDistance=d*1.25;controls.enablePan=true}
@@ -492,9 +526,9 @@ function select(i){
   cur=i;follow=true;tw=null;controls.enabled=true;zoomTo=4.2;
   controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.minDistance=1.4;controls.maxDistance=Infinity;controls.enablePan=false;
   school.forEach((F,k)=>F.tag.classList.toggle('sel',k===i));
-  fillCard(school[i]);$('card').hidden=false;$('cap').hidden=true;loadNames();loadPhotos();
+  fillCard(school[i]);$('card').hidden=false;$('cap').hidden=true;$('list').hidden=true;$('panel').scrollTop=0;loadNames();loadPhotos();
 }
-function deselect(){$('card').hidden=true;$('cap').hidden=false;school.forEach(F=>F.tag.classList.remove('sel'));goHome(false)}
+function deselect(){$('card').hidden=true;$('cap').hidden=false;$('list').hidden=false;school.forEach(F=>F.tag.classList.remove('sel'));goHome(false)}
 $('close').addEventListener('click',deselect);
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('lb').hidden)closePhoto();else if(!$('card').hidden)deselect()});
 
@@ -528,7 +562,7 @@ function frame(ms){
     if(tw.k>=1){tw=null;tankLimits();controls.enabled=true}
   }else{
     let d;
-    if(follow){const lift=$('card').offsetHeight/canvas.clientHeight*camera.position.distanceTo(T)*Math.tan(THREE.MathUtils.degToRad(camera.fov)/2);
+    if(follow){const lift=(stacked.matches?0:$('card').offsetHeight)/canvas.clientHeight*camera.position.distanceTo(T)*Math.tan(THREE.MathUtils.degToRad(camera.fov)/2);
       d=school[cur].pos.clone().sub(T);d.y-=lift;d.multiplyScalar(.08);
       if(zoomTo){const off=camera.position.clone().sub(T),len=off.length(),nl=len+(zoomTo-len)*.07;camera.position.copy(T).add(off.setLength(nl));if(Math.abs(nl-zoomTo)<.06){zoomTo=0;controls.maxDistance=8}}}
     else d=V(clamp(T.x,-7.5,7.5)-T.x,clamp(T.y,1.5,6.5)-T.y,clamp(T.z,-1,1)-T.z);
