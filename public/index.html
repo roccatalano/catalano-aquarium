@@ -51,6 +51,7 @@ form button[type=submit]:active{filter:brightness(.88)}
 .row small{color:var(--muted)}
 .row::after{content:'›';margin-left:auto;padding-left:10px;color:var(--muted);font-size:1.4rem;line-height:1}
 .back{display:none}
+.adm{flex:none;align-self:center;color:var(--muted);font-size:.85rem;padding:10px 12px;text-underline-offset:3px;white-space:nowrap}
 #unzoom{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s,background-color .15s ease;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:600 .9rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
 .ident{position:absolute;right:16px;bottom:84px;max-width:330px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;text-align:right;transition:opacity .35s ease}
 .ident .ghost{align-self:auto;background:var(--panel)}
@@ -505,6 +506,7 @@ Object.assign(school[4],{id:'celestial',look:'Celestial eye',kind:'Celestial eye
   blurb:'Eyes that turn upward and no fin on its back. Bred in China in the 1700s and also called the stargazer.',spot:'Slim orange body, no fin on its back, and eyes that point up.',name:'',by:''});
 school.forEach((F,i)=>{const b=document.createElement('button');b.type='button';b.className='tag';b.addEventListener('click',()=>select(i));$('tags').appendChild(b);F.tag=b;
   const r=document.createElement('button');r.type='button';r.className='row';r.addEventListener('click',()=>select(i));$('list').appendChild(r);F.row=r});
+{const a=document.createElement('a');a.className='adm';a.href='/admin';a.textContent='Family sign-in';$('list').appendChild(a)}
 function labels(){school.forEach(F=>{F.tag.textContent=F.name||'?';F.tag.setAttribute('aria-label',F.name?'Meet '+F.name:'Meet the unnamed '+F.look.toLowerCase());
   const im=document.createElement('img'),sp=document.createElement('span'),b=document.createElement('b'),sm=document.createElement('small');
   im.src=F.photo;im.alt='';b.textContent=F.name||'Not named yet';sm.textContent=F.look;sp.append(b,sm);F.row.replaceChildren(im,sp)})}
