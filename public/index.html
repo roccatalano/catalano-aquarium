@@ -37,20 +37,24 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
 .row b{font-weight:600}
 .row small{color:var(--muted)}
 #unzoom{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:600 .9rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
-/* Zoomed in on the tank: the list and caption step aside */
-#app.zoomed .list,#app.zoomed .cap{display:none}
+/* Zoomed in on the tank: the list drops away and the caption fades, smoothly */
+.list,.cap{transition:opacity .35s ease,transform .45s ease}
+#app.zoomed .list{opacity:0;transform:translateY(60px);pointer-events:none}
+#app.zoomed #panel>.cap{opacity:0}
 /* Upright phone: whole tank across the top, list and cards underneath */
 @media (orientation:portrait) and (max-width:700px){
-  #app{display:flex;flex-direction:column}
-  #view{position:relative;inset:auto;flex:none;height:min(44%,66vw)}
+  #app{display:flex;flex-direction:column;overflow:hidden}
+  #view{position:relative;inset:auto;flex:none;height:min(44%,66vw);transition:height .5s ease}
   #panel{position:relative;inset:auto;flex:1;min-height:0;overflow-y:auto;pointer-events:auto;padding:14px 16px 28px;display:flex;flex-direction:column;gap:12px}
   #panel>.cap{position:static;max-width:none;background:none;border:0;padding:0}
   .cap h1{font-size:1.35rem}
   .list{position:static;flex-direction:column;overflow:visible;padding:0}
   .row{padding:8px 14px 8px 8px}
   .row img{width:52px;height:52px}
+  /* the tank grows to fill the screen and pushes the list down and out of view */
   #app.zoomed #view{height:100%}
-  #app.zoomed #panel{display:none}
+  #app.zoomed #panel{overflow:hidden;visibility:hidden;transition:visibility 0s .5s}
+  #app.zoomed .list{transform:none}
   #panel>.card{position:relative;inset:auto;margin:0;max-width:none;max-height:none;overflow:visible;border-bottom:2px solid var(--gold);border-radius:18px;box-shadow:none;flex:none}
 }
 .tag{position:absolute;left:0;top:0;font:600 .8rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;cursor:pointer;will-change:transform}
@@ -517,10 +521,10 @@ $('lb-close').addEventListener('click',closePhoto);$('lb').addEventListener('cli
 
 // ---------- camera ----------
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),V=(x,y,z)=>new THREE.Vector3(x,y,z);
-let tw=null,zoomTo=0,homeD=0,zoomed=false;
-function fit(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+let tw=null,zoomTo=0,homeD=0,zoomed=false,seenW=0,seenH=0;
+function fit(){const w=canvas.clientWidth,h=canvas.clientHeight;seenW=w;seenH=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 // Zooming in on the tank hides the list so the tank can use the whole screen
-function setZoomed(z){if(z===zoomed)return;zoomed=z;$('app').classList.toggle('zoomed',z);$('unzoom').hidden=!z;fit()}
+function setZoomed(z){if(z===zoomed)return;zoomed=z;$('app').classList.toggle('zoomed',z);$('unzoom').hidden=!z}
 function homePose(){
   const vf=THREE.MathUtils.degToRad(camera.fov)/2,dH=(TH+2.6)/2/Math.tan(vf),dW=(TW+1.4)/2/(Math.tan(vf)*camera.aspect),d=Math.max(dH,dW)+TD/2;
   return{p:V(0,TH/2+.6,d),t:V(0,TH/2+.2,0),d};
@@ -579,6 +583,7 @@ function frame(ms){
     T.add(d);camera.position.add(d);controls.update();
     if(!follow){const far=camera.position.distanceTo(T);if(!zoomed&&far<homeD*.82)setZoomed(true);else if(zoomed&&far>homeD*.93)setZoomed(false)}
   }
+  if(canvas.clientWidth!==seenW||canvas.clientHeight!==seenH)fit(); // follow the tank area while it slides open or shut
   const dist=camera.position.distanceTo(T);scene.fog.near=follow?dist+1.5:Math.max(1,dist-4);scene.fog.far=scene.fog.near+(follow?16:22);
   renderer.render(scene,camera);
   school.forEach(F=>{const s=screenOf(F,.5*F.c.size);F.tag.style.display=s.front?'':'none';F.tag.style.transform='translate('+s.x+'px,'+s.y+'px) translate(-50%,-100%)'});
