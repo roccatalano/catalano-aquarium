@@ -20,7 +20,7 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 - Backend: the same Worker. D1 database `catalano-aquarium` (binding `DB`) for fish, naming requests and photo records. R2 bucket `catalano-aquarium-photos` (binding `PHOTOS`) holds the photo files.
 - Cost guard: the owner wants to stay inside free tiers. Photo limits are constants at the top of `src/index.js` (2,000 photos total, 1.2 MB each). Do not raise them without asking.
 - Secrets, both set in the Cloudflare dashboard: `ADMIN_PASSWORD` (admin sessions are a signed cookie derived from it) and `GEMINI_API_KEY`.
-- Snap-and-identify: `POST /api/identify` takes a JPEG and asks Google Gemini (free tier) which fish it shows, using the descriptions in `SPOT` in `src/index.js`. The photo is not stored. Models are listed in `GEMINI_MODELS`; the Google project has no billing and must stay that way. Daily caps are constants beside it. Add a `SPOT` entry whenever a fish is added.
+- Snap-and-identify: `POST /api/identify` takes a JPEG and asks Google Gemini (free tier) which fish it shows, using the descriptions in `SPOT` in `src/index.js`. The photo is not stored unless the visitor then taps "Add this photo to its gallery", which sends it through the normal `/api/photos` approval queue. Models are listed in `GEMINI_MODELS`; the Google project has no billing and must stay that way. Daily caps are constants beside it. Add a `SPOT` entry whenever a fish is added.
 - Everything visitors submit (names, photos) goes to a pending queue that the family approves on a password-protected admin page.
 
 ## How the 3D tank works

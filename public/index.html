@@ -122,8 +122,18 @@ form button:disabled{opacity:.6}
 <div class="ident" id="ident">
   <button type="button" class="ghost" id="id-pick">Which fish is this? Take a photo</button>
   <input type="file" id="id-file" accept="image/*" hidden>
-  <p class="note">Your photo is sent to Google to work out which fish it is. It is not saved here.</p>
-  <div class="thanks" id="id-result" role="status" hidden><p id="id-text"></p><button type="button" class="ghost" id="id-go" hidden></button></div>
+  <p class="note">Your photo is sent to Google to work out which fish it is. It is only saved here if you add it to the gallery.</p>
+  <div class="thanks" id="id-result" role="status" hidden>
+    <p id="id-text"></p>
+    <button type="button" class="ghost" id="id-go" hidden></button>
+    <button type="button" class="ghost" id="id-add" hidden>Add this photo to its gallery</button>
+    <form id="id-form" hidden novalidate>
+      <label for="id-by">Your name<input id="id-by" maxlength="24" autocomplete="off"></label>
+      <p class="err" id="id-err" hidden></p>
+      <button type="submit" id="id-send">Send photo</button>
+      <p class="note">Photos show up once the family approves them.</p>
+    </form>
+  </div>
 </div>
 <div class="list" id="list" aria-label="The fish"></div>
 <aside class="card" id="card" hidden aria-live="polite" aria-labelledby="c-title">
@@ -547,12 +557,12 @@ $('photoform').addEventListener('submit',async e=>{
   btn.disabled=false;
 });
 // ---------- which fish is this? ----------
-let guess=-1;
+let guess=-1,idFile=null;
 $('id-pick').addEventListener('click',()=>$('id-file').click());
 $('id-go').addEventListener('click',()=>{if(guess>=0)select(guess)});
 $('id-file').addEventListener('change',async()=>{
   const f=$('id-file').files[0],btn=$('id-pick'),label=btn.textContent,out=t=>{$('id-text').textContent=t;$('id-result').hidden=false};
-  if(!f)return;$('id-result').hidden=true;$('id-go').hidden=true;guess=-1;btn.disabled=true;btn.textContent='Looking at your photo…';
+  if(!f)return;idFile=f;$('id-result').hidden=true;$('id-go').hidden=true;$('id-add').hidden=true;$('id-form').hidden=true;guess=-1;btn.disabled=true;btn.textContent='Looking at your photo…';
   try{
     const blob=await shrink(f,1024);if(!blob)throw 0;
     const r=await fetch('/api/identify',{method:'POST',headers:{'content-type':'image/jpeg'},body:blob}),j=await r.json().catch(()=>null);
@@ -562,10 +572,25 @@ $('id-file').addEventListener('change',async()=>{
       if(i<0)out('I could not match that photo to a fish in this tank. Try a clearer photo from the side.');
       else{const F=school[i],who=F.name?F.name+', the '+F.look.toLowerCase():'the '+F.look.toLowerCase();
         out((j.confidence==='high'?'That looks like ':'My best guess is ')+who+'.'+(j.reason?' '+j.reason:''));
-        guess=i;$('id-go').textContent='Meet '+(F.name||'this fish');$('id-go').hidden=false}
+        guess=i;$('id-go').textContent='Meet '+(F.name||'this fish');$('id-go').hidden=false;$('id-add').hidden=false}
     }
   }catch(e){out('We could not read that photo. Please try a different one.')}
   btn.disabled=false;btn.textContent=label;$('id-file').value='';
+});
+
+// after a match, the visitor can offer the same photo to that fish's gallery
+$('id-add').addEventListener('click',()=>{$('id-add').hidden=true;$('id-err').hidden=true;$('id-form').hidden=false;$('id-by').focus()});
+$('id-form').addEventListener('submit',async e=>{
+  e.preventDefault();const err=$('id-err'),btn=$('id-send'),sorry='Photos cannot be added right now. Please try again later.',by=$('id-by').value.trim().replace(/\s+/g,' ');
+  if(guess<0||!idFile)return;if(!by){err.textContent='Add your name so we know who took it.';err.hidden=false;return}
+  btn.disabled=true;err.hidden=true;
+  try{
+    const blob=await shrink(idFile);if(!blob)throw 0;
+    const r=await fetch('/api/photos',{method:'POST',headers:{'content-type':'image/jpeg','x-fish':school[guess].id,'x-by':encodeURIComponent(by)},body:blob}),j=await r.json().catch(()=>null);
+    if(j&&j.ok){$('id-form').hidden=true;$('id-by').value='';idFile=null;$('id-text').textContent='Thanks, '+by+'! Your photo is waiting for the family to approve it.'}
+    else{err.textContent=(j&&j.error)||sorry;err.hidden=false}
+  }catch(x){err.textContent=sorry;err.hidden=false}
+  btn.disabled=false;
 });
 
 const closePhoto=()=>{$('lb').hidden=true};
