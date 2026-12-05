@@ -7,6 +7,8 @@
   "assets": { "directory": "./public", "binding": "ASSETS" },
   // The database for fish names and naming requests. Wrangler creates it on the first deploy.
   "d1_databases": [{ "binding": "DB", "database_name": "catalano-aquarium" }],
+  // Storage for gallery photos. Wrangler creates the bucket on the first deploy.
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "catalano-aquarium-photos" }],
   // The site's addresses. These match what is set in the Cloudflare dashboard.
   "routes": [
     { "pattern": "thecatalanoaquarium.com", "custom_domain": true },

@@ -25,6 +25,7 @@ li{background:var(--panel);border:1px solid var(--line);border-radius:12px;paddi
 li div{min-width:0;flex:1 1 220px}
 li b{display:block;font-size:1.1rem;overflow-wrap:anywhere}
 li small{color:var(--muted)}
+li img{width:96px;height:96px;object-fit:cover;border-radius:10px;flex:none;background:var(--deep)}
 .acts{display:flex;gap:8px;flex:none}
 .msg{color:var(--bad);margin:0}.empty{color:var(--muted);margin:0}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -44,8 +45,14 @@ li small{color:var(--muted)}
     <h2>Names waiting for approval</h2>
     <p class="empty" id="none">Nothing is waiting right now.</p>
     <ul id="claims"></ul>
+    <h2 style="margin-top:24px">Photos waiting for approval</h2>
+    <p class="empty" id="nophotos">Nothing is waiting right now.</p>
+    <ul id="pwait"></ul>
     <h2 style="margin-top:24px">The fish</h2>
     <ul id="fish"></ul>
+    <h2 style="margin-top:24px">Gallery photos</h2>
+    <p class="empty" id="used"></p>
+    <ul id="pok"></ul>
   </section>
 </main>
 <script>
@@ -70,6 +77,15 @@ async function load(){
     yes.onclick=()=>act(yes,'/api/admin/claims/'+c.id,{action:'approve'});no.onclick=()=>act(no,'/api/admin/claims/'+c.id,{action:'reject'});
     a.append(yes,no);li.append(d,a);cl.append(li);
   });
+  const photoRow=(p,buttons)=>{const li=el('li'),im=el('img'),d=el('div'),a=el('div',null,'acts');im.src='/api/photo/'+p.id;im.alt='Photo of the '+p.look.toLowerCase();im.loading='lazy';
+    d.append(el('b',p.look),el('small','from '+p.by+' · '+ago(p.at)));a.append(...buttons);li.append(im,d,a);return li};
+  const pw=$('pwait');pw.replaceChildren();$('nophotos').hidden=j.photosWaiting.length>0;
+  j.photosWaiting.forEach(p=>{const yes=el('button','Approve','yes'),no=el('button','Reject');yes.type=no.type='button';
+    yes.onclick=()=>act(yes,'/api/admin/photos/'+p.id,{action:'approve'});no.onclick=()=>act(no,'/api/admin/photos/'+p.id,{action:'remove'});pw.append(photoRow(p,[yes,no]))});
+  const pk=$('pok');pk.replaceChildren();
+  $('used').textContent=j.storage.photos+' of '+j.storage.maxPhotos+' photos stored, using '+(j.storage.bytes/1048576).toFixed(1)+' MB.';
+  j.photos.forEach(p=>{const rm=el('button','Delete');rm.type='button';
+    rm.onclick=()=>{if(rm.dataset.sure){act(rm,'/api/admin/photos/'+p.id,{action:'remove'})}else{rm.dataset.sure=1;rm.textContent='Tap again to delete'}};pk.append(photoRow(p,[rm]))});
   const fl=$('fish');fl.replaceChildren();
   j.fish.forEach(f=>{
     const li=el('li'),d=el('div');d.append(el('b',f.name||'Not named yet'),el('small',f.look+(f.by?' · named by '+f.by:'')));li.append(d);

@@ -1,6 +1,6 @@
 // The Catalano Aquarium backend.
 // Serves the site from public/ and answers /api/* requests for fish names,
-// naming requests from visitors, and the family's admin page.
+// naming requests and gallery photos from visitors, and the family's admin page.
 // Secret needed (set in Cloudflare, never in this repo): ADMIN_PASSWORD.
 
 const FISH = [
@@ -13,6 +13,11 @@ const FISH = [
 const BLOCKED = ['fuck', 'shit', 'cunt', 'bitch', 'dick', 'cock', 'pussy', 'wank', 'slut', 'whore', 'nigg', 'fag', 'rape', 'nazi', 'hitler', 'penis', 'vagina', 'arse', 'bastard'];
 const NAME_OK = /^[\p{L}\p{N} .,'!?&-]{1,24}$/u;
 const SESSION_DAYS = 30;
+// Photo limits. These keep storage far inside Cloudflare R2's free 10 GB.
+const MAX_PHOTO_BYTES = 1_200_000; // one photo, after the phone has shrunk it
+const MAX_PHOTOS = 2000;           // everything stored: approved plus waiting
+const MAX_PHOTOS_WAITING = 60;
+const PHOTOS_PER_DAY = 6;          // per visitor
 
 const enc = new TextEncoder();
 const now = () => Math.floor(Date.now() / 1000);
@@ -43,6 +48,7 @@ function init(env) {
         env.DB.prepare(`CREATE TABLE IF NOT EXISTS fish (id TEXT PRIMARY KEY, look TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', named_by TEXT NOT NULL DEFAULT '', named_at INTEGER, sort INTEGER NOT NULL DEFAULT 0)`),
         env.DB.prepare(`CREATE TABLE IF NOT EXISTS claims (id INTEGER PRIMARY KEY AUTOINCREMENT, fish_id TEXT NOT NULL, name TEXT NOT NULL, by_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, decided_at INTEGER, who TEXT NOT NULL DEFAULT '')`),
         env.DB.prepare(`CREATE TABLE IF NOT EXISTS logins (who TEXT NOT NULL, at INTEGER NOT NULL)`),
+        env.DB.prepare(`CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, fish_id TEXT NOT NULL, by_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', bytes INTEGER NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER, who TEXT NOT NULL DEFAULT '')`),
       ]);
       const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM fish').first();
       if (!row.n) {
@@ -78,6 +84,12 @@ async function signedIn(request, env) {
   return same(m[2], await hmac(env.ADMIN_PASSWORD, 'session:' + m[1]));
 }
 
+function rude(text) {
+  const leet = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', '$': 's', '!': 'i' };
+  const squashed = text.toLowerCase().replace(/[013457@$!]/g, (c) => leet[c]).replace(/[^a-z]/g, '');
+  return BLOCKED.some((w) => squashed.includes(w));
+}
+
 async function listFish(env) {
   const { results } = await env.DB.prepare('SELECT id, look, kind, name, named_by AS by FROM fish ORDER BY sort, id').all();
   return results;
@@ -90,9 +102,7 @@ async function claim(request, env) {
   if (!name) return fail(400, 'Type a name for the fish first.');
   if (!by) return fail(400, 'Add your own name so we know who named it.');
   if (!NAME_OK.test(name) || !NAME_OK.test(by)) return fail(400, 'Use up to 24 letters, numbers and spaces.');
-  const leet = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', '$': 's', '!': 'i' };
-  const squashed = (name + ' ' + by).toLowerCase().replace(/[013457@$!]/g, (c) => leet[c]).replace(/[^a-z]/g, '');
-  if (BLOCKED.some((w) => squashed.includes(w))) return fail(400, 'Please pick a family-friendly name.');
+  if (rude(name + ' ' + by)) return fail(400, 'Please pick a family-friendly name.');
   const fish = await env.DB.prepare('SELECT id, name FROM fish WHERE id = ?').bind(fishId).first();
   if (!fish) return fail(404, 'We could not find that fish.');
   if (fish.name) return fail(409, 'This fish already has a name.');
@@ -102,6 +112,70 @@ async function claim(request, env) {
   const waiting = await env.DB.prepare(`SELECT COUNT(*) AS n FROM claims WHERE fish_id = ? AND status = 'pending'`).bind(fishId).first();
   if (waiting.n >= 30) return fail(429, 'This fish already has plenty of name ideas waiting.');
   await env.DB.prepare('INSERT INTO claims (fish_id, name, by_name, created_at, who) VALUES (?, ?, ?, ?, ?)').bind(fishId, name, by, now(), who).run();
+  return json({ ok: true });
+}
+
+async function listPhotos(env, status) {
+  const { results } = await env.DB.prepare(
+    `SELECT p.id, p.fish_id AS fishId, f.look, p.by_name AS by, p.created_at AS at
+     FROM photos p JOIN fish f ON f.id = p.fish_id WHERE p.status = ? ORDER BY p.created_at`).bind(status).all();
+  return results;
+}
+
+// A visitor adds a photo. The body is the JPEG itself; the fish and the visitor's name come in headers.
+async function addPhoto(request, env) {
+  const fishId = clean(request.headers.get('x-fish'));
+  let by = '';
+  try { by = clean(decodeURIComponent(request.headers.get('x-by') || '')); } catch { by = ''; }
+  if (!by) return fail(400, 'Add your name so we know who took it.');
+  if (!NAME_OK.test(by)) return fail(400, 'Use up to 24 letters, numbers and spaces for your name.');
+  if (rude(by)) return fail(400, 'Please use a family-friendly name.');
+  if (!(request.headers.get('content-type') || '').startsWith('image/jpeg')) return fail(415, 'That file is not a photo we can use.');
+  if (Number(request.headers.get('content-length') || 0) > MAX_PHOTO_BYTES) return fail(413, 'That photo is too big.');
+  const buf = await request.arrayBuffer(), head = new Uint8Array(buf.slice(0, 3));
+  if (buf.byteLength > MAX_PHOTO_BYTES) return fail(413, 'That photo is too big.');
+  if (buf.byteLength < 2000 || head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) return fail(415, 'That file is not a photo we can use.');
+  const fish = await env.DB.prepare('SELECT id FROM fish WHERE id = ?').bind(fishId).first();
+  if (!fish) return fail(404, 'We could not find that fish.');
+  const who = await visitor(request, env);
+  const [mine, waiting, total] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM photos WHERE who = ? AND created_at > ?').bind(who, now() - 86400).first(),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM photos WHERE status = 'pending'`).first(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM photos').first(),
+  ]);
+  if (mine.n >= PHOTOS_PER_DAY) return fail(429, 'That is enough photos from this phone for today. Try again tomorrow.');
+  if (waiting.n >= MAX_PHOTOS_WAITING) return fail(429, 'Lots of photos are waiting for approval. Please try again later.');
+  if (total.n >= MAX_PHOTOS) return fail(507, 'The gallery is full for now.');
+  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+  await env.PHOTOS.put('photos/' + id + '.jpg', buf, { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.DB.prepare('INSERT INTO photos (id, fish_id, by_name, bytes, created_at, who) VALUES (?, ?, ?, ?, ?, ?)').bind(id, fishId, by, buf.byteLength, now(), who).run();
+  return json({ ok: true });
+}
+
+// Approved photos are public and cached for a day. Waiting photos are only shown to the signed-in family.
+async function servePhoto(request, env, ctx, id) {
+  const cache = caches.default, hit = await cache.match(request);
+  if (hit) return hit;
+  const row = await env.DB.prepare('SELECT status FROM photos WHERE id = ?').bind(id).first();
+  const open = row && row.status === 'approved';
+  if (!row || (!open && !(await signedIn(request, env)))) return new Response('Not found', { status: 404 });
+  const obj = await env.PHOTOS.get('photos/' + id + '.jpg');
+  if (!obj) return new Response('Not found', { status: 404 });
+  const res = new Response(obj.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': open ? 'public, max-age=86400' : 'private, no-store', 'x-content-type-options': 'nosniff' } });
+  if (open) ctx.waitUntil(cache.put(request, res.clone()));
+  return res;
+}
+
+async function decidePhoto(request, env, id, action) {
+  const row = await env.DB.prepare('SELECT status FROM photos WHERE id = ?').bind(id).first();
+  if (!row) return fail(404, 'That photo has already been removed.');
+  if (action === 'approve') {
+    await env.DB.prepare(`UPDATE photos SET status = 'approved', decided_at = ? WHERE id = ?`).bind(now(), id).run();
+    return json({ ok: true });
+  }
+  await env.PHOTOS.delete('photos/' + id + '.jpg');
+  await env.DB.prepare('DELETE FROM photos WHERE id = ?').bind(id).run();
+  await caches.default.delete(new URL('/api/photo/' + id, request.url).toString());
   return json({ ok: true });
 }
 
@@ -125,7 +199,9 @@ async function adminState(env) {
   const { results: claims } = await env.DB.prepare(
     `SELECT c.id, c.fish_id AS fishId, f.look, c.name, c.by_name AS by, c.created_at AS at
      FROM claims c JOIN fish f ON f.id = c.fish_id WHERE c.status = 'pending' ORDER BY c.created_at`).all();
-  return json({ ok: true, claims, fish: await listFish(env) });
+  const [fish, photosWaiting, photos, used] = await Promise.all([listFish(env), listPhotos(env, 'pending'), listPhotos(env, 'approved'),
+    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM photos').first()]);
+  return json({ ok: true, claims, fish, photosWaiting, photos, storage: { photos: used.n, bytes: used.bytes, maxPhotos: MAX_PHOTOS } });
 }
 
 async function decide(env, id, action) {
@@ -145,23 +221,35 @@ async function decide(env, id, action) {
   return json({ ok: true });
 }
 
-async function api(request, env, path) {
+async function api(request, env, ctx, path) {
   const method = request.method;
   await init(env);
-  if (path === '/api/fish' && method === 'GET') return json({ ok: true, fish: await listFish(env) });
-  if (method !== 'POST' && !(path === '/api/admin/state' && method === 'GET')) return fail(405, 'That is not allowed here.');
-  if (method === 'POST' && !sameSite(request)) return fail(403, 'That request came from somewhere else.');
+  if (method === 'GET') {
+    if (path === '/api/fish') return json({ ok: true, fish: await listFish(env) });
+    if (path === '/api/photos') return json({ ok: true, photos: await listPhotos(env, 'approved') });
+    const pm = /^\/api\/photo\/([0-9a-f]{20})$/.exec(path);
+    if (pm) return servePhoto(request, env, ctx, pm[1]);
+    if (path === '/api/admin/state') return (await signedIn(request, env)) ? adminState(env) : fail(401, 'Please sign in.');
+    return fail(404, 'Not found.');
+  }
+  if (method !== 'POST') return fail(405, 'That is not allowed here.');
+  if (!sameSite(request)) return fail(403, 'That request came from somewhere else.');
   if (path === '/api/claims') return claim(request, env);
+  if (path === '/api/photos') return addPhoto(request, env);
   if (path === '/api/admin/login') return login(request, env);
   if (!path.startsWith('/api/admin/')) return fail(404, 'Not found.');
   if (!(await signedIn(request, env))) return fail(401, 'Please sign in.');
-  if (path === '/api/admin/state') return adminState(env);
   if (path === '/api/admin/logout') return json({ ok: true }, 200, { 'set-cookie': 'adm=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict' });
+  const data = await body(request);
   let m = /^\/api\/admin\/claims\/(\d+)$/.exec(path);
   if (m) {
-    const data = await body(request);
     if (!data || !['approve', 'reject'].includes(data.action)) return fail(400, 'Choose approve or reject.');
     return decide(env, Number(m[1]), data.action);
+  }
+  m = /^\/api\/admin\/photos\/([0-9a-f]{20})$/.exec(path);
+  if (m) {
+    if (!data || !['approve', 'remove'].includes(data.action)) return fail(400, 'Choose approve or remove.');
+    return decidePhoto(request, env, m[1], data.action);
   }
   m = /^\/api\/admin\/fish\/([a-z0-9-]+)\/clear-name$/.exec(path);
   if (m) {
@@ -172,10 +260,10 @@ async function api(request, env, path) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if (path.startsWith('/api/')) {
-      try { return await api(request, env, path); }
+      try { return await api(request, env, ctx, path); }
       catch (e) { console.error(e); return fail(500, 'Something went wrong on our side. Please try again.'); }
     }
     return env.ASSETS.fetch(request);

@@ -15,12 +15,13 @@
 
 ## Phase 3: Backend
 - [x] Worker (`src/index.js`) for names and admin actions
-- [ ] Worker routes for photos
+- [x] Worker routes for photos
 - [x] D1 database: fish, names, pending approvals (created automatically on deploy)
-- [ ] R2 bucket for gallery photos
-- [ ] Admin password set as a Cloudflare secret named `ADMIN_PASSWORD`
+- [x] R2 bucket `catalano-aquarium-photos` for gallery photos (created automatically on deploy; R2 switched on in the account)
+- [x] Admin password set as a Cloudflare secret named `ADMIN_PASSWORD`
 - [x] Admin page (`/admin`): approve or reject names, remove a name
-- [ ] Admin page: approve photos; add, edit and remove fish
+- [x] Admin page: approve, reject and delete photos
+- [ ] Admin page: add, edit and remove fish
 
 ## Phase 4: Fish
 - [ ] Videos of the four remaining fish, plus head and whole body of the orange-and-white pearlscale
@@ -30,7 +31,7 @@
 ## Phase 5: Visitor features
 - [x] Tap a fish, card and name tags
 - [x] Claim and name a fish, shared, with approval queue and word filter
-- [ ] Photo gallery per fish with visitor uploads and approval
+- [x] Photo gallery per fish with visitor uploads and approval (limits: 2,000 photos total, 1.2 MB each, 6 per visitor per day)
 - [ ] Short code beside the QR code that shows a visitor is at the tank
 - [ ] Tank keeper tab: what could join, and what not to add
 
