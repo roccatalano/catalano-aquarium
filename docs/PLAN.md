@@ -37,9 +37,10 @@
 - [ ] Tank keeper tab: what could join, and what not to add
 
 ## Phase 6: Snap and identify
-- [ ] Free Gemini API key created, billing off
-- [ ] Key stored as a Cloudflare secret
-- [ ] Photo-identify feature
+- [x] Free Gemini API key created, billing off
+- [x] Key stored as a Cloudflare secret named `GEMINI_API_KEY`
+- [x] Photo-identify feature built (`/api/identify`), limited to 150 a day site-wide and 10 per visitor
+- [ ] Photo-identify confirmed working on the live site with a real photo
 
 ## Phase 7: Launch
 - [ ] Tested signed out on two phones

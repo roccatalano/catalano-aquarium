@@ -7,7 +7,7 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 
 ## Where things live
 - `public/` is the website. Cloudflare serves it as is; there is no build step.
-- `src/index.js` is the backend Worker: `/api/fish`, `/api/claims`, `/api/photos`, `/api/photo/<id>` and `/api/admin/*`. It creates its own tables on first run.
+- `src/index.js` is the backend Worker: `/api/fish`, `/api/claims`, `/api/photos`, `/api/photo/<id>`, `/api/identify` and `/api/admin/*`. It creates its own tables on first run.
 - `public/admin.html` is the family's admin page, at `/admin`.
 - `wrangler.jsonc` holds the Cloudflare settings (site folder, database, domains).
 - `public/index.html` is the 3D tank: one file, three.js r128 from cdnjs plus OrbitControls from jsDelivr.
@@ -19,8 +19,8 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 - Site: one Cloudflare Worker named `catalano-aquarium` with static assets, connected to this repo. Pushes to `main` deploy with `npx wrangler deploy`.
 - Backend: the same Worker. D1 database `catalano-aquarium` (binding `DB`) for fish, naming requests and photo records. R2 bucket `catalano-aquarium-photos` (binding `PHOTOS`) holds the photo files.
 - Cost guard: the owner wants to stay inside free tiers. Photo limits are constants at the top of `src/index.js` (2,000 photos total, 1.2 MB each). Do not raise them without asking.
-- The only secret is `ADMIN_PASSWORD`, set in the Cloudflare dashboard. Admin sessions are a signed cookie derived from it.
-- Snap-and-identify (not built yet): Google Gemini free tier, key stored as a Cloudflare secret, billing left off.
+- Secrets, both set in the Cloudflare dashboard: `ADMIN_PASSWORD` (admin sessions are a signed cookie derived from it) and `GEMINI_API_KEY`.
+- Snap-and-identify: `POST /api/identify` takes a JPEG and asks Google Gemini (free tier) which fish it shows, using the descriptions in `SPOT` in `src/index.js`. The photo is not stored. Models are listed in `GEMINI_MODELS`; the Google project has no billing and must stay that way. Daily caps are constants beside it. Add a `SPOT` entry whenever a fish is added.
 - Everything visitors submit (names, photos) goes to a pending queue that the family approves on a password-protected admin page.
 
 ## How the 3D tank works
