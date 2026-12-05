@@ -1,0 +1,45 @@
+# Catalano Aquarium: notes for Claude sessions
+
+## What this is
+A family website for a 580 L fancy goldfish tank (Minjiang MJ4-LC1800AW-9A, 175 x 60 x 78 cm, about 23°C, set up December 2026). A QR code on the tank opens the site. Visitors see the tank in 3D, tap a fish to meet it, and will be able to name fish, add photos and identify a fish from a photo.
+
+The owner is not a developer. Explain steps in plain language, give exact clicks for dashboard work, and never ask for passwords or API keys in chat. Secrets go into Cloudflare or GitHub settings pages only.
+
+## Where things live
+- `public/` is the whole site. Cloudflare Pages serves it as is. No build command, output directory `public`.
+- `public/index.html` is the 3D tank: one file, three.js r128 from cdnjs plus OrbitControls from jsDelivr.
+- `public/body.jpg`, `public/pearl.jpg` are fish skin textures. `public/img/` holds card photos.
+- `docs/PLAN.md` is the plan and current status. Update it when a step is finished.
+
+## Hosting decisions (settled)
+- Domain: thecatalanoaquarium.com, bought through Cloudflare.
+- Site: Cloudflare Pages, connected to this repo. Pushes to `main` publish.
+- Backend (not built yet): Cloudflare Worker or Pages Functions, D1 for data, R2 for photos.
+- Snap-and-identify (not built yet): Google Gemini free tier, key stored as a Cloudflare secret, billing left off.
+- Everything visitors submit (names, photos) goes to a pending queue that the family approves on a password-protected admin page.
+
+## How the 3D tank works
+- One unit is 10 cm. Tank constants `TW`, `TH`, `TD`, `WL` are at the top of the script.
+- Fish are built by `makeFish(cfg)` from entries in `KINDS`: body profile curves (`HY`, `HZ`, `CY`), fin colours, tail length, and a skin image projected from the side (u runs tail to nose, v runs belly to back).
+- `school` is the list of live fish. Each has `pos`, `yaw`, `pitch`, and display fields (`id`, `look`, `kind`, `name`, `by`, `photo`).
+- Names are currently saved in `localStorage` only (key `catalano-names`). This is a placeholder until the backend exists.
+- "Steve Gills" on the calico is a placeholder name, shown with a "Placeholder name" badge.
+
+## The fish (5 so far, bought 5 Dec 2026)
+| id | Variety | Look | In 3D tank |
+|---|---|---|---|
+| calico | Fantail | Black, orange and white | Yes, skinned from a photo |
+| pearl | Pearlscale | White with orange patches | Yes, skinned from a video frame (head is filled in plain) |
+| red | Fantail | Solid red-orange | Not yet |
+| peach | Pearlscale | Pale peach | Not yet |
+| celestial | Celestial eye | Slim orange, no dorsal fin | Not yet |
+
+Which fish is which variety was judged from photos and is unconfirmed, especially the solid red one.
+
+## Care facts worth keeping
+- Fancy goldfish only. A rough stocking guide is 12 to 14 adults for 580 L, so the family's idea of 20 to 30 fish is too many.
+- Do not add: single-tail goldfish, koi, tropical fish, fin nippers, cichlids, common plecos, yabbies, small shrimp, axolotls, turtles.
+
+## Working style the owner likes
+- Short, plain updates. Try things and show them. Be honest about what is rough.
+- Mobile first: most visitors arrive from a phone via the QR code.
