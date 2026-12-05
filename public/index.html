@@ -26,9 +26,21 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
 /* the name is etched on the hood, so the heading stays for screen readers only */
 .cap h1{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cap p{margin:0;font-size:.88rem;color:var(--muted)}
+/* Touch feedback and states, shared by every button */
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:background-color .15s ease,opacity .2s ease,filter .15s ease,border-color .15s ease}
+button:disabled{opacity:.55;cursor:default}
+.ghost:active,.row:active,.tag:active,#unzoom:active,.x:active{background:#1a4a6e}
+form button[type=submit]:active{filter:brightness(.88)}
+.busy{animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+/* Things that appear after an action ease in instead of popping */
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.thanks,form,.gal{animation:pop .28s ease-out}
+#stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #app{height:100%}
 #view{position:absolute;inset:0;overflow:hidden}
-#panel{position:absolute;inset:0;pointer-events:none}
+#panel{position:absolute;inset:0;pointer-events:none;transition:opacity .17s ease}
 #panel>*{pointer-events:auto}
 #panel>.cap{pointer-events:none}
 .list{position:absolute;left:0;right:0;bottom:12px;display:flex;gap:8px;overflow-x:auto;padding:0 16px;justify-content:safe center}
@@ -37,13 +49,16 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
 .row span{display:flex;flex-direction:column;line-height:1.25;font-size:.92rem;min-width:0}
 .row b{font-weight:600}
 .row small{color:var(--muted)}
-#unzoom{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:600 .9rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
+.row::after{content:'›';margin-left:auto;padding-left:10px;color:var(--muted);font-size:1.4rem;line-height:1}
+.back{display:none}
+#unzoom{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s,background-color .15s ease;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:600 .9rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
 .ident{position:absolute;right:16px;bottom:84px;max-width:330px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;text-align:right;transition:opacity .35s ease}
 .ident .ghost{align-self:auto;background:var(--panel)}
 .ident .thanks{background:var(--panel);text-align:left;display:flex;flex-direction:column;gap:8px}
 .ident .thanks p{margin:0}
 .ident .note{background:var(--panel);border-radius:8px;padding:2px 8px;margin:0}
 #app.zoomed .ident{opacity:0;pointer-events:none}
+#app.zoomed #unzoom{opacity:1;visibility:visible;transition:opacity .3s ease .3s,background-color .15s ease}
 /* Zoomed in on the tank: the list drops away and the caption fades, smoothly */
 .list,.cap{transition:opacity .35s ease,transform .45s ease}
 #app.zoomed .list{opacity:0;transform:translateY(60px);pointer-events:none}
@@ -65,9 +80,16 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
   #app.zoomed #view{height:100%}
   #app.zoomed #panel{overflow:hidden;visibility:hidden;transition:visibility 0s .5s}
   #app.zoomed .list{transform:none}
+  #panel{overscroll-behavior:contain}
+  .row{min-height:68px}
+  .tag{font-size:.72rem;padding:2px 8px}
+  #app.zoomed .tag,#app.following .tag{font-size:.8rem;padding:4px 11px}
+  .back{display:inline-flex;align-items:center;gap:4px;padding:8px 14px 8px 10px}
+  #panel>.card .x{display:none}
+  #panel>.card .top{padding-right:0}
   #panel>.card{position:relative;inset:auto;margin:0;max-width:none;max-height:none;overflow:visible;border-bottom:2px solid var(--gold);border-radius:18px;box-shadow:none;flex:none}
 }
-.tag{position:absolute;left:0;top:0;font:600 .8rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;cursor:pointer;will-change:transform}
+.tag{position:absolute;left:0;top:0;font:600 .8rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 11px;white-space:nowrap;cursor:pointer;will-change:transform}
 .tag.sel{background:var(--gold);border-color:var(--gold);color:#1b1206}
 .card{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:56%;overflow:auto;background:linear-gradient(170deg,#143f63,#0a2032 65%);border:2px solid var(--gold);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px 20px;display:flex;flex-direction:column;gap:10px;box-shadow:0 -12px 40px rgba(0,0,0,.5);animation:up .3s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:.3}to{transform:none;opacity:1}}
@@ -79,7 +101,7 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
 .gal img{height:104px;width:auto;max-width:200px;object-fit:cover;border-radius:10px;display:block}
 .ghost{font:600 .9rem var(--body);background:none;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;align-self:flex-start}
 #p-prev{max-height:150px;max-width:100%;border-radius:10px;align-self:flex-start}
-.lb{position:absolute;inset:0;background:rgba(2,8,14,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;z-index:9}
+.lb{animation:fade .2s ease-out;position:absolute;inset:0;background:rgba(2,8,14,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;z-index:9}
 .lb img{max-width:100%;max-height:78%;border-radius:12px}
 .lb p{margin:0;color:var(--muted)}
 .card h2{font:700 1.5rem/1.15 var(--display);margin:4px 0 0;text-wrap:balance}
@@ -99,7 +121,8 @@ dd{margin:0;font-weight:600;font-size:.9rem;font-variant-numeric:tabular-nums}
 form{display:flex;flex-direction:column;gap:8px;background:rgba(6,24,39,.55);border:1px dashed var(--gold);border-radius:14px;padding:14px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted);min-width:0}
-input{font:inherit;color:var(--text);background:#061827;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+/* 16px stops an iPhone zooming the whole page when a field is tapped */
+input{font:inherit;font-size:16px;color:var(--text);background:#061827;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
 form button[type=submit]{font:600 1rem var(--body);background:var(--gold);color:#1b1206;border:0;border-radius:999px;padding:10px 16px;cursor:pointer}
 .err{color:#ff9a9a;font-size:.85rem}
 .note{color:var(--muted);font-size:.8rem}
@@ -112,7 +135,7 @@ form button:disabled{opacity:.6}
 <div id="view">
 <canvas id="stage" role="img" aria-label="A 3D model of the family aquarium with five goldfish swimming among driftwood and plants"></canvas>
 <div id="tags"></div>
-<button type="button" id="unzoom" hidden>Show the whole tank</button>
+<button type="button" id="unzoom" tabindex="-1">Show the whole tank</button>
 </div>
 <div id="panel">
 <div class="cap" id="cap">
@@ -138,6 +161,7 @@ form button:disabled{opacity:.6}
 <div class="list" id="list" aria-label="The fish"></div>
 <aside class="card" id="card" hidden aria-live="polite" aria-labelledby="c-title">
   <button class="x" id="close" type="button" aria-label="Close and go back to the whole tank">×</button>
+  <button class="ghost back" id="back" type="button"><span aria-hidden="true">‹</span> All the fish</button>
   <div class="top">
     <img id="c-photo" src="img/calico.jpg" alt="">
     <div><span class="badge" id="c-badge"></span><h2 id="c-title"></h2><p class="sci" id="c-sci"></p></div>
@@ -562,7 +586,7 @@ $('id-pick').addEventListener('click',()=>$('id-file').click());
 $('id-go').addEventListener('click',()=>{if(guess>=0)select(guess)});
 $('id-file').addEventListener('change',async()=>{
   const f=$('id-file').files[0],btn=$('id-pick'),label=btn.textContent,out=t=>{$('id-text').textContent=t;$('id-result').hidden=false};
-  if(!f)return;idFile=f;$('id-result').hidden=true;$('id-go').hidden=true;$('id-add').hidden=true;$('id-form').hidden=true;guess=-1;btn.disabled=true;btn.textContent='Looking at your photo…';
+  if(!f)return;idFile=f;$('id-result').hidden=true;$('id-go').hidden=true;$('id-add').hidden=true;$('id-form').hidden=true;guess=-1;btn.disabled=true;btn.classList.add('busy');btn.textContent='Looking at your photo…';
   try{
     const blob=await shrink(f,1024);if(!blob)throw 0;
     const r=await fetch('/api/identify',{method:'POST',headers:{'content-type':'image/jpeg'},body:blob}),j=await r.json().catch(()=>null);
@@ -575,7 +599,7 @@ $('id-file').addEventListener('change',async()=>{
         guess=i;$('id-go').textContent='Meet '+(F.name||'this fish');$('id-go').hidden=false;$('id-add').hidden=false}
     }
   }catch(e){out('We could not read that photo. Please try a different one.')}
-  btn.disabled=false;btn.textContent=label;$('id-file').value='';
+  btn.disabled=false;btn.classList.remove('busy');btn.textContent=label;$('id-file').value='';
 });
 
 // after a match, the visitor can offer the same photo to that fish's gallery
@@ -601,7 +625,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),V=(x,y,z)=>new THREE.Vector3(x,y,
 let tw=null,zoomTo=0,homeD=0,zoomed=false,seenW=0,seenH=0;
 function fit(){const w=canvas.clientWidth,h=canvas.clientHeight;seenW=w;seenH=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
 // Zooming in on the tank hides the list so the tank can use the whole screen
-function setZoomed(z){if(z===zoomed)return;zoomed=z;$('app').classList.toggle('zoomed',z);$('unzoom').hidden=!z}
+function setZoomed(z){if(z===zoomed)return;zoomed=z;$('app').classList.toggle('zoomed',z);$('unzoom').tabIndex=z?0:-1}
 function homePose(){
   const vf=THREE.MathUtils.degToRad(camera.fov)/2,dH=(TH+2.6)/2/Math.tan(vf),dW=(TW+1.4)/2/(Math.tan(vf)*camera.aspect),d=Math.max(dH,dW)+TD/2;
   return{p:V(0,TH/2+.6,d),t:V(0,TH/2+.2,0),d};
@@ -612,14 +636,22 @@ function goHome(jump){
   if(jump){tankLimits();camera.position.copy(h.p);controls.target.copy(h.t);return}
   controls.enabled=false;tw={p0:camera.position.clone(),t0:controls.target.clone(),p1:h.p,t1:h.t,k:0};
 }
+// fade the panel out, change what it shows, fade it back in
+const panel=$('panel');let swapT=0;
+function swapPanel(change){
+  clearTimeout(swapT);
+  if(still){change();panel.scrollTop=0;return}
+  panel.style.opacity=0;swapT=setTimeout(()=>{change();panel.scrollTop=0;panel.style.opacity=''},170);
+}
 function select(i){
   setZoomed(false);cur=i;follow=true;tw=null;controls.enabled=true;zoomTo=4.2;
   controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.minDistance=1.4;controls.maxDistance=Infinity;controls.enablePan=false;
   school.forEach((F,k)=>F.tag.classList.toggle('sel',k===i));
-  fillCard(school[i]);$('card').hidden=false;$('cap').hidden=true;$('list').hidden=true;$('ident').hidden=true;$('panel').scrollTop=0;loadNames();loadPhotos();
+  $('app').classList.add('following');
+  swapPanel(()=>{fillCard(school[i]);$('card').hidden=false;$('cap').hidden=true;$('list').hidden=true;$('ident').hidden=true});loadNames();loadPhotos();
 }
-function deselect(){$('card').hidden=true;$('cap').hidden=false;$('list').hidden=false;$('ident').hidden=false;school.forEach(F=>F.tag.classList.remove('sel'));goHome(false)}
-$('close').addEventListener('click',deselect);
+function deselect(){$('app').classList.remove('following');swapPanel(()=>{$('card').hidden=true;$('cap').hidden=false;$('list').hidden=false;$('ident').hidden=false});school.forEach(F=>F.tag.classList.remove('sel'));goHome(false)}
+$('close').addEventListener('click',deselect);$('back').addEventListener('click',deselect);
 $('unzoom').addEventListener('click',()=>{setZoomed(false);goHome(false)});
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('lb').hidden)closePhoto();else if(!$('card').hidden)deselect()});
 
