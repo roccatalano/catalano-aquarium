@@ -34,7 +34,7 @@
 - [x] Claim and name a fish, shared, with approval queue and word filter
 - [x] Photo gallery per fish with visitor uploads and approval (limits: 2,000 photos total, 1.2 MB each, 6 per visitor per day)
 - [ ] Short code beside the QR code that shows a visitor is at the tank
-- [ ] Tank keeper tab: what could join, and what not to add
+- [x] Tank keeper's guide: what could join, and what not to add (link under the fish list)
 
 ## Phase 6: Snap and identify
 - [x] Free Gemini API key created, billing off

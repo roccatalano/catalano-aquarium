@@ -51,6 +51,16 @@ form button[type=submit]:active{filter:brightness(.88)}
 .row small{color:var(--muted)}
 .row::after{content:'›';margin-left:auto;padding-left:10px;color:var(--muted);font-size:1.4rem;line-height:1}
 .back{display:none}
+.links{flex:none;display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap}
+button.adm{background:none;border:0;font:inherit;font-size:.85rem;text-decoration:underline;cursor:pointer}
+.kg section{display:flex;flex-direction:column;gap:8px;border-top:3px solid var(--mark);padding-top:12px;margin-top:4px}
+.kg .yes{--mark:#57d39b}.kg .no{--mark:#ff6b6b}
+.kt{align-self:flex-start;font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 10px}
+.kg .yes .kt{background:rgba(87,211,155,.15);color:#7fe3b5}.kg .no .kt{background:rgba(255,107,107,.15);color:#ff9a9a}
+.kg h3{margin-top:6px}
+.kg ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.kg li{color:var(--muted);font-size:.93rem;line-height:1.4}
+.kg li b{display:block;color:var(--text);font-weight:600}
 .adm{flex:none;align-self:center;color:var(--muted);font-size:.85rem;padding:10px 12px;text-underline-offset:3px;white-space:nowrap}
 #unzoom{opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .3s,background-color .15s ease;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:600 .9rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
 .ident{position:absolute;right:16px;bottom:84px;max-width:330px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;text-align:right;transition:opacity .35s ease}
@@ -198,6 +208,22 @@ form button:disabled{opacity:.6}
     <div><dt>Grows to</dt><dd id="c-adult"></dd></div>
     <div><dt>Joined</dt><dd>5 Dec 2026</dd></div>
   </dl>
+</aside>
+<aside class="card kg" id="keeper" hidden aria-labelledby="k-title">
+  <button class="x" id="k-close" type="button" aria-label="Close the guide">×</button>
+  <button class="ghost back" id="k-back" type="button"><span aria-hidden="true">‹</span> All the fish</button>
+  <h2 id="k-title">Tank keeper’s guide</h2>
+  <p>This is a cool-water tank for slow, round fancy goldfish, kept around 20–23°C. As a rough guide, 580 L comfortably holds about 12–14 fancy goldfish once they are fully grown.</p>
+  <section class="yes"><span class="kt">Good to add</span>
+    <h3>Fish</h3><ul><li><b>More fancy goldfish</b>Oranda, ryukin, ranchu, lionhead, black moor. Same pace, same food, same water.</li><li><b>Bubble eye or another celestial eye</b>Slow swimmers with poor sight, so the celestial eye gets fair competition at feeding time.</li><li><b>Bristlenose catfish</b>Stays about 12 cm, cleans algae off the glass and wood, and leaves goldfish alone.</li><li><b>White cloud mountain minnows</b>A cool-water school for the top of the tank. Fine while the goldfish are small. Big goldfish may eat them later.</li></ul>
+    <h3>Live plants</h3><ul><li><b>Anubias</b>Tough, bitter leaves that goldfish ignore. Tie it to the driftwood.</li><li><b>Java fern</b>Also grows on wood and rock, so it cannot be dug up.</li><li><b>Vallisneria</b>Tall grassy background plant that copes with cool water.</li><li><b>Marimo moss balls</b>Almost no care. The fish will roll them around.</li><li><b>Pothos</b>Sit a cutting in the top with its roots in the water. It soaks up nitrate.</li></ul>
+    <h3>Other creatures</h3><ul><li><b>Large snails</b>Mystery or nerite snails eat algae and leftovers. They must be too big to fit in a goldfish’s mouth.</li></ul>
+  </section>
+  <section class="no"><span class="kt">Do not add</span>
+    <h3>Fish</h3><ul><li><b>Comets, shubunkins and common goldfish</b>Too fast. They take all the food before the fancies reach it.</li><li><b>Koi</b>They grow past 60 cm and belong in a pond.</li><li><b>Tropical fish</b>Tetras, guppies, angelfish and bettas need warmer water, and the small ones get eaten.</li><li><b>Fin nippers</b>Tiger barbs and serpae tetras shred long goldfish tails.</li><li><b>Cichlids</b>Oscars and their relatives are aggressive and will bully or eat goldfish.</li><li><b>Common plecos and sucking catfish</b>They latch on and rasp the slime coat off goldfish. Common plecos also reach 40 cm.</li></ul>
+    <h3>Other creatures</h3><ul><li><b>Yabbies and crayfish</b>They grab slow fish with their claws at night.</li><li><b>Small shrimp</b>Cherry and glass shrimp are an expensive snack.</li><li><b>Axolotls</b>They need colder water, and goldfish nip their gills.</li><li><b>Turtles</b>They eat fish.</li></ul>
+    <h3>Plants and decor</h3><ul><li><b>Soft, fine-leaved plants</b>Goldfish eat them or pull them up within days.</li><li><b>Sharp rocks and spiky ornaments</b>The celestial eye’s upturned eyes and the pearlscales’ raised scales are easy to injure.</li><li><b>Anything straight from the shop</b>Keep new fish in a separate tub for two weeks first, so they cannot bring in disease.</li></ul>
+  </section>
 </aside>
 </div>
 </div>
@@ -506,7 +532,9 @@ Object.assign(school[4],{id:'celestial',look:'Celestial eye',kind:'Celestial eye
   blurb:'Eyes that turn upward and no fin on its back. Bred in China in the 1700s and also called the stargazer.',spot:'Slim orange body, no fin on its back, and eyes that point up.',name:'',by:''});
 school.forEach((F,i)=>{const b=document.createElement('button');b.type='button';b.className='tag';b.addEventListener('click',()=>select(i));$('tags').appendChild(b);F.tag=b;
   const r=document.createElement('button');r.type='button';r.className='row';r.addEventListener('click',()=>select(i));$('list').appendChild(r);F.row=r});
-{const a=document.createElement('a');a.className='adm';a.href='/admin';a.textContent='Family sign-in';$('list').appendChild(a)}
+{const w=document.createElement('div'),k=document.createElement('button'),a=document.createElement('a');w.className='links';
+  k.type='button';k.className='adm';k.textContent='Tank keeper’s guide';k.addEventListener('click',()=>openKeeper());
+  a.className='adm';a.href='/admin';a.textContent='Family sign-in';w.append(k,a);$('list').appendChild(w)}
 function labels(){school.forEach(F=>{F.tag.textContent=F.name||'?';F.tag.setAttribute('aria-label',F.name?'Meet '+F.name:'Meet the unnamed '+F.look.toLowerCase());
   const im=document.createElement('img'),sp=document.createElement('span'),b=document.createElement('b'),sm=document.createElement('small');
   im.src=F.photo;im.alt='';b.textContent=F.name||'Not named yet';sm.textContent=F.look;sp.append(b,sm);F.row.replaceChildren(im,sp)})}
@@ -650,12 +678,16 @@ function select(i){
   controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.minDistance=1.4;controls.maxDistance=Infinity;controls.enablePan=false;
   school.forEach((F,k)=>F.tag.classList.toggle('sel',k===i));
   $('app').classList.add('following');
-  swapPanel(()=>{fillCard(school[i]);$('card').hidden=false;$('cap').hidden=true;$('list').hidden=true;$('ident').hidden=true});loadNames();loadPhotos();
+  swapPanel(()=>{fillCard(school[i]);$('keeper').hidden=true;$('card').hidden=false;$('cap').hidden=true;$('list').hidden=true;$('ident').hidden=true});loadNames();loadPhotos();
 }
 function deselect(){$('app').classList.remove('following');swapPanel(()=>{$('card').hidden=true;$('cap').hidden=false;$('list').hidden=false;$('ident').hidden=false});school.forEach(F=>F.tag.classList.remove('sel'));goHome(false)}
 $('close').addEventListener('click',deselect);$('back').addEventListener('click',deselect);
+// the tank keeper's guide: what suits this tank and what to leave at the shop
+function openKeeper(){setZoomed(false);swapPanel(()=>{$('keeper').hidden=false;$('cap').hidden=true;$('list').hidden=true;$('ident').hidden=true})}
+function closeKeeper(){swapPanel(()=>{$('keeper').hidden=true;$('cap').hidden=false;$('list').hidden=false;$('ident').hidden=false})}
+$('k-close').addEventListener('click',closeKeeper);$('k-back').addEventListener('click',closeKeeper);
 $('unzoom').addEventListener('click',()=>{setZoomed(false);goHome(false)});
-addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('lb').hidden)closePhoto();else if(!$('card').hidden)deselect()});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('lb').hidden)closePhoto();else if(!$('keeper').hidden)closeKeeper();else if(!$('card').hidden)deselect()});
 
 // a quick tap on the canvas picks the nearest fish under the finger
 let down=null;const pv=V(0,0,0);
