@@ -22,8 +22,8 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #stage{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;background:#070c12}
-.cap{position:absolute;left:16px;top:16px;right:16px;max-width:330px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;pointer-events:none}
-.cap h1{font:700 1.1rem/1.2 var(--display);margin:0 0 2px}
+.cap{position:absolute;left:16px;bottom:84px;right:16px;max-width:330px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;pointer-events:none}
+.cap h1{font:700 1.1rem/1.2 var(--display);margin:0 0 2px;display:none} /* on wide screens the name is etched on the hood */
 .cap p{margin:0;font-size:.88rem;color:var(--muted)}
 #app{height:100%}
 #view{position:absolute;inset:0;overflow:hidden}
@@ -47,7 +47,7 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
   #view{position:relative;inset:auto;flex:none;height:min(44%,66vw);transition:height .5s ease}
   #panel{position:relative;inset:auto;flex:1;min-height:0;overflow-y:auto;pointer-events:auto;padding:14px 16px 28px;display:flex;flex-direction:column;gap:12px}
   #panel>.cap{position:static;max-width:none;background:none;border:0;padding:0}
-  .cap h1{font-size:1.35rem}
+  .cap h1{display:block;font-size:1.35rem}
   .list{position:static;flex-direction:column;overflow:visible;padding:0}
   .row{padding:8px 14px 8px 8px}
   .row img{width:52px;height:52px}
@@ -206,6 +206,20 @@ let clockTex;const melb=()=>new Intl.DateTimeFormat('en-AU',{timeZone:'Australia
 function drawClock(){const c=clockTex.image,x=c.getContext('2d');x.fillStyle='#06060b';x.fillRect(0,0,256,48);x.font='600 30px ui-monospace,Menlo,Consolas,monospace';x.textAlign='center';x.textBaseline='middle';x.shadowColor='#b79cff';x.shadowBlur=8;x.fillStyle='#b79cff';x.fillText(melb(),128,25);clockTex.needsUpdate=true}
 clockTex=tex(256,48,()=>{});drawClock();setInterval(drawClock,20000);
 const disp=new THREE.Mesh(new THREE.PlaneGeometry(2.3,.43),basic({map:clockTex}));disp.position.set(5.6,TH+.52,TD/2+.205);scene.add(disp);
+
+// the tank's name, etched into the front of the hood in line with the clock
+const plateTex=tex(1024,112,()=>{}),plateH=.6,plateW=plateH*1024/112;
+const plate=new THREE.Mesh(new THREE.PlaneGeometry(plateW,plateH),basic({map:plateTex,transparent:true}));
+plate.position.set(-TW/2+.55+plateW/2,TH+.52,TD/2+.205);scene.add(plate);
+function drawPlate(){
+  const c=plateTex.image,x=c.getContext('2d'),txt='THE CATALANO AQUARIUM',gap=6;x.clearRect(0,0,1024,112);x.textBaseline='middle';
+  let size=58,w=0;
+  for(;size>30;size-=2){x.font='700 '+size+'px "Bricolage Grotesque","Trebuchet MS",sans-serif';w=0;for(const ch of txt)w+=x.measureText(ch).width+gap;if(w<=1010)break}
+  const put=(dy,col)=>{x.fillStyle=col;let p=4;for(const ch of txt){x.fillText(ch,p,58+dy);p+=x.measureText(ch).width+gap}};
+  put(-2,'rgba(0,0,0,.95)');put(2,'rgba(255,255,255,.3)');put(0,'rgba(178,186,200,.98)'); // shadow above, glint below: reads as engraved
+  plateTex.needsUpdate=true;
+}
+drawPlate();if(document.fonts&&document.fonts.load)document.fonts.load('700 58px "Bricolage Grotesque"').then(drawPlate).catch(()=>{});
 
 // ---------- water and glass ----------
 const wallTex=tex(8,256,wallDraw);
