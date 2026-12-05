@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fish models</title>
+<style>
+:root{color-scheme:dark;--deep:#061827;--panel:#0d2a40;--line:#1d435e;--text:#e9f2f6;--muted:#93b3c4;--gold:#ffb45e;--good:#57d39b;--bad:#ff8a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--deep);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.15rem;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+a{color:var(--muted);text-underline-offset:3px}
+button{font:600 .95rem system-ui,sans-serif;border-radius:999px;border:1px solid var(--line);background:none;color:var(--text);padding:10px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background-color .15s,opacity .2s}
+button:active{background:#1a4a6e}
+button.go{background:var(--gold);border-color:var(--gold);color:#1b1206}
+button.go:active{background:#e89c48}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pick{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.pick button{flex:none;display:flex;align-items:center;gap:8px;border-radius:12px;padding:6px 12px 6px 6px;text-align:left;font-weight:500;line-height:1.2}
+.pick button[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.pick img{width:40px;height:40px;border-radius:8px;object-fit:cover}
+.pick small{display:block;color:var(--muted)}
+#stage{display:block;width:100%;height:280px;border-radius:14px;border:1px solid var(--line);touch-action:none;background:#2f80b4}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.dial{display:grid;grid-template-columns:7.5em 1fr 3.2em;align-items:center;gap:10px;font-size:.92rem}
+.dial output{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--gold);height:28px}
+.note{color:var(--muted);font-size:.88rem}
+.msg{border-radius:10px;padding:8px 12px;background:rgba(87,211,155,.12);border:1px solid var(--good)}
+.msg.bad{background:rgba(255,138,138,.1);border-color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+  <a href="/admin">‹ Back to admin</a>
+  <h1>Fish models</h1>
+  <p class="msg bad" id="signin" hidden>Please <a href="/admin">sign in on the admin page</a> first, then come back here.</p>
+
+  <section id="work" hidden>
+    <p class="note" style="margin-bottom:10px">Pick a fish, start from a side-on photo of it, then fine-tune with the sliders.</p>
+    <div class="pick" id="pick" aria-label="Choose a fish"></div>
+  </section>
+
+  <section id="editor" hidden style="display:flex;flex-direction:column;gap:14px">
+    <h2 id="who"></h2>
+    <canvas id="stage" role="img" aria-label="3D preview of this fish. Drag to turn it."></canvas>
+    <div class="box">
+      <div class="acts">
+        <button type="button" class="go" id="snap">Start from a photo</button>
+        <button type="button" id="oldskin">Use the original skin</button>
+      </div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <p class="note">Best with a sharp photo of the whole fish seen flat from the side. The photo is sent to Google to find the fish in it.</p>
+      <p class="msg" id="status" role="status" hidden></p>
+    </div>
+    <div class="box" id="dials"></div>
+    <div class="acts">
+      <button type="button" class="go" id="save">Save this model</button>
+      <button type="button" id="reset">Reset the shape</button>
+    </div>
+    <p class="msg" id="saved" role="status" hidden></p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="fish.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const PHOTO={pearl:'img/orangewhite.jpg',calico:'img/calico.jpg',red:'img/red.jpg',peach:'img/pale.jpg',celestial:'img/slim.jpg'};
+let fishList=[],cur=null,shape={},skinUrl=null,skinBlob=null,skinReset=false,model=null,dirty=false;
+
+function say(id,text,bad){const e=$(id);e.textContent=text||'';e.hidden=!text;e.classList.toggle('bad',!!bad)}
+async function call(path,opts){
+  const r=await fetch(path,opts||{cache:'no-store'}),j=await r.json().catch(()=>({ok:false,error:'Something went wrong. Please try again.'}));j.status=r.status;return j;
+}
+const post=(path,data)=>call(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+const clampTo=(k,v)=>Math.max(SHAPE[k][0],Math.min(SHAPE[k][1],v));
+
+// ---------- 3D preview ----------
+const canvas=$('stage'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x2f80b4);
+const camera=new THREE.PerspectiveCamera(40,1,.05,50);camera.position.set(.5,.25,2.9);
+const controls=new THREE.OrbitControls(camera,canvas);controls.enablePan=false;controls.enableDamping=true;controls.minDistance=1.4;controls.maxDistance=6;controls.target.set(-.25,0,0);
+scene.add(new THREE.HemisphereLight(0xcfe6ff,0x6b5a3c,.95));
+const sun=new THREE.DirectionalLight(0xeaf4ff,.85);sun.position.set(1,6,3);scene.add(sun);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function rebuild(){
+  if(!cur)return;
+  if(model)scene.remove(model.group);
+  model=buildFish(KINDS[cur.id],shape,skinUrl);scene.add(model.group);dirty=false;
+}
+function fit(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',fit);
+let ph=0,last=0;
+function frame(ms){
+  const t=ms/1000,dt=Math.min(.05,t-last||.016);last=t;
+  if(dirty)rebuild();
+  if(model&&!still){ph+=dt*5;model.parts.forEach(g=>bend(g,ph,.75))}
+  controls.update();renderer.render(scene,camera);requestAnimationFrame(frame);
+}
+
+// ---------- sliders ----------
+for(const k in SHAPE){
+  const row=document.createElement('label'),name=document.createElement('span'),inp=document.createElement('input'),out=document.createElement('output');
+  row.className='dial';row.htmlFor='d-'+k;name.textContent=SHAPE[k][2];
+  inp.type='range';inp.id='d-'+k;inp.min=SHAPE[k][0];inp.max=SHAPE[k][1];inp.step=.01;inp.value=1;out.id='o-'+k;out.textContent='100%';
+  inp.addEventListener('input',()=>{shape[k]=Number(inp.value);out.textContent=Math.round(shape[k]*100)+'%';dirty=true;say('saved','')});
+  row.append(name,inp,out);$('dials').appendChild(row);
+}
+function showDials(){for(const k in SHAPE){$('d-'+k).value=shape[k];$('o-'+k).textContent=Math.round(shape[k]*100)+'%'}}
+
+// ---------- choosing a fish ----------
+function choose(f){
+  cur=f;shape=shapeOf(f.shape);skinBlob=null;skinReset=false;skinUrl=f.skinV?'/api/skin/'+f.id+'?v='+f.skinV:null;
+  $('who').textContent=(f.name||'Not named yet')+' · '+f.look;
+  document.querySelectorAll('#pick button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===f.id));
+  $('editor').hidden=false;say('status','');say('saved','');showDials();fit();rebuild();
+  $('oldskin').hidden=!skinUrl;
+}
+async function load(){
+  const j=await call('/api/admin/state');
+  if(j.status===401){$('signin').hidden=false;return}
+  if(!j.ok){say('signin',j.error,true);return}
+  fishList=j.fish.filter(f=>KINDS[f.id]);$('work').hidden=false;
+  const pick=$('pick');pick.replaceChildren();
+  fishList.forEach(f=>{
+    const b=document.createElement('button'),im=document.createElement('img'),sp=document.createElement('span'),sm=document.createElement('small');
+    b.type='button';b.dataset.id=f.id;b.setAttribute('aria-pressed','false');im.src=PHOTO[f.id]||'';im.alt='';
+    sp.textContent=f.name||'Not named yet';sm.textContent=f.look;sp.appendChild(sm);b.append(im,sp);b.addEventListener('click',()=>choose(f));pick.appendChild(b);
+  });
+  if(cur){const again=fishList.find(f=>f.id===cur.id);if(again)cur=again}
+}
+
+// ---------- starting from a photo ----------
+const jpeg=(cv,q)=>new Promise(r=>cv.toBlob(r,'image/jpeg',q));
+$('snap').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',async()=>{
+  const file=$('file').files[0],btn=$('snap'),label=btn.textContent;if(!file||!cur)return;
+  btn.disabled=true;btn.textContent='Looking at your photo…';say('status','');say('saved','');
+  try{
+    const bmp=await createImageBitmap(file),W=bmp.width,H=bmp.height;
+    // a small copy goes to Google to find the fish; the full photo stays here for the skin
+    const k=Math.min(1,1024/Math.max(W,H)),sm=document.createElement('canvas');sm.width=Math.round(W*k);sm.height=Math.round(H*k);
+    sm.getContext('2d').drawImage(bmp,0,0,sm.width,sm.height);
+    const j=await call('/api/admin/measure',{method:'POST',headers:{'content-type':'image/jpeg'},body:await jpeg(sm,.82)});
+    if(!j.ok)say('status',j.error,true);
+    else if(!j.found)say('status','We could not find a fish in that photo. Try a clearer photo from the side.',true);
+    else{
+      const b=j.box,x0=b.x0*W,x1=b.x1*W,y0=b.y0*H,y1=b.y1*H,len=x1-x0,dep=y1-y0,base=KINDS[cur.id];
+      // skin: the fish's body, nose to the right
+      const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const x=cv.getContext('2d');
+      if(j.facing==='left'){x.translate(1024,0);x.scale(-1,1)}
+      x.drawImage(bmp,x0,y0,len,dep,0,0,1024,512);
+      let q=.86;skinBlob=await jpeg(cv,q);while(skinBlob&&skinBlob.size>1100000&&q>.4){q-=.12;skinBlob=await jpeg(cv,q)}
+      if(skinUrl&&skinUrl.startsWith('blob:'))URL.revokeObjectURL(skinUrl);
+      skinUrl=URL.createObjectURL(skinBlob);skinReset=false;$('oldskin').hidden=false;
+      // proportions, measured against the base model
+      let maxHY=0;for(let i=0;i<=40;i++)maxHY=Math.max(maxHY,base.HY(i/40));
+      shape.depth=clampTo('depth',(dep/len)/(2*maxHY));
+      if(j.tailTip){const tailBase=j.facing==='right'?x0:x1;shape.tail=clampTo('tail',Math.abs(j.tailTip[1]*W-tailBase)/len/base.tailLen)}
+      if(j.dorsalTop&&base.dorsalH>0)shape.dorsal=clampTo('dorsal',Math.max(0,y0-j.dorsalTop[0]*H)/len/base.dorsalH);
+      showDials();dirty=true;
+      say('status',j.sideOn&&j.whole?'Done. The skin, body depth, tail and back fin came from your photo. Adjust the sliders if anything looks off, then save.'
+        :'We used that photo, but it is not a clear side-on shot of the whole fish, so the result may be off. Adjust the sliders, or try another photo.',!(j.sideOn&&j.whole));
+    }
+  }catch(e){say('status','We could not read that photo. Please try a different one.',true)}
+  btn.disabled=false;btn.textContent=label;$('file').value='';
+});
+$('oldskin').addEventListener('click',()=>{skinBlob=null;skinReset=true;skinUrl=null;$('oldskin').hidden=true;dirty=true;say('status','Back to the original skin. Save to keep this.');say('saved','')});
+$('reset').addEventListener('click',()=>{shape=shapeOf(null);showDials();dirty=true;say('saved','')});
+
+// ---------- saving ----------
+$('save').addEventListener('click',async()=>{
+  if(!cur)return;const btn=$('save');btn.disabled=true;say('saved','');
+  let j=await post('/api/admin/fish/'+cur.id+'/model',{shape});
+  if(j.ok&&skinBlob)j=await call('/api/admin/fish/'+cur.id+'/skin',{method:'POST',headers:{'content-type':'image/jpeg'},body:skinBlob});
+  else if(j.ok&&skinReset)j=await post('/api/admin/fish/'+cur.id+'/skin-reset',{});
+  btn.disabled=false;
+  if(!j.ok){say('saved',j.status===401?'You have been signed out. Sign in on the admin page and try again.':j.error,true);return}
+  skinBlob=null;skinReset=false;await load();
+  say('saved','Saved. The tank shows the new model the next time it is opened.');
+});
+
+load();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -21,6 +21,8 @@
 - [x] Admin password set as a Cloudflare secret named `ADMIN_PASSWORD`
 - [x] Admin page (`/admin`): approve or reject names, remove a name
 - [x] Admin page: approve, reject and delete photos
+- [x] Fish models editor (`/model`): start from a photo, fine-tune with sliders, save a per-fish shape and skin
+- [ ] Fish models: "start from a photo" confirmed working on the live site (it needs the real Gemini key)
 - [ ] Admin page: add, edit and remove fish
 
 ## Phase 4: Fish

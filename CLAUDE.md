@@ -7,10 +7,12 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 
 ## Where things live
 - `public/` is the website. Cloudflare serves it as is; there is no build step.
-- `src/index.js` is the backend Worker: `/api/fish`, `/api/claims`, `/api/photos`, `/api/photo/<id>`, `/api/identify` and `/api/admin/*`. It creates its own tables on first run.
+- `src/index.js` is the backend Worker: `/api/fish`, `/api/claims`, `/api/photos`, `/api/photo/<id>`, `/api/skin/<id>`, `/api/identify` and `/api/admin/*`. It creates its own tables on first run.
 - `public/admin.html` is the family's admin page, at `/admin`.
 - `wrangler.jsonc` holds the Cloudflare settings (site folder, database, domains).
-- `public/index.html` is the 3D tank: one file, three.js r128 from cdnjs plus OrbitControls from jsDelivr.
+- `public/index.html` is the 3D tank: three.js r128 from cdnjs plus OrbitControls from jsDelivr.
+- `public/fish.js` builds the fish models and is shared by the tank and the model editor: `KINDS` (one base model per fish id), `SHAPE` (the per-fish dials), `buildFish(base, shape, skinUrl)` and `bend`.
+- `public/model.html` is the fish model editor at `/model`, linked from admin. It needs the admin sign-in.
 - `public/body.jpg` (calico), `pearl.jpg`, `red.jpg`, `peach.jpg`, `celestial.jpg` are fish skin textures. `public/img/` holds card photos.
 - `docs/PLAN.md` is the plan and current status. Update it when a step is finished.
 
@@ -25,7 +27,9 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 
 ## How the 3D tank works
 - One unit is 10 cm. Tank constants `TW`, `TH`, `TD`, `WL` are at the top of the script.
-- Fish are built by `makeFish(cfg)` from entries in `KINDS`: body profile curves (`HY`, `HZ`, `CY`), fin colours, tail length, and a skin image projected from the side (u runs tail to nose, v runs belly to back).
+- Fish are built by `buildFish()` in `fish.js` from a base in `KINDS`: body profile curves (`HY`, `HZ`, `CY`), fin colours, tail length, and a skin image projected from the side (u runs tail to nose, v runs belly to back).
+- Each fish can carry its own model on top of its base: `shape` (ten multipliers such as depth, tail, dorsal; 1 means unchanged) and its own skin image, stored in the `fish` table (`shape`, `skin_v`) and R2 (`skins/<id>.jpg`, served at `/api/skin/<id>?v=<skin_v>`). The tank builds every fish from its base first, then `remodel()` swaps in the saved shape and skin when `/api/fish` answers.
+- The owner's wish: every fish individual, not one shape per variety. The editor flow is: pick a fish, "Start from a photo" (`/api/admin/measure` asks Gemini for the body box, facing, tail tip and dorsal top; the browser crops the skin and sets depth, tail and back-fin dials), then sliders, then save. The keys in `SHAPE` (fish.js) and `SHAPE_KEYS` (src/index.js) must match.
 - Layout: on an upright phone (`orientation:portrait` and under 700px wide) the tank sits in `#view` across the top and `#panel` underneath holds the fish list and the selected fish's card. On wider screens the tank fills the screen and the list and card overlay it.
 - Zooming in on the whole-tank view (camera closer than 82% of the home distance) adds `zoomed` to `#app`: the list slides away and the caption fades and, on an upright phone, `#view` animates to full height (the render loop resizes the canvas each frame while it moves). The owner wants this transition smooth, never an instant jump. Zooming back out, tapping a fish, or the "Show the whole tank" button ends it.
 - The name "THE CATALANO AQUARIUM" is drawn onto the front of the hood (`drawPlate`), left side, level with the clock. The HTML caption therefore shows only the hint line on every screen size; its `h1` is kept for screen readers but not shown.
