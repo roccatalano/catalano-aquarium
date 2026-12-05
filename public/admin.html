@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Aquarium admin</title>
+<style>
+:root{color-scheme:dark;--deep:#061827;--panel:#0d2a40;--line:#1d435e;--text:#e9f2f6;--muted:#93b3c4;--gold:#ffb45e;--good:#57d39b;--bad:#ff8a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--deep);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:20px}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.15rem;margin:0 0 8px}
+[hidden]{display:none!important}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--muted)}
+input{font:inherit;color:var(--text);background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:10px}
+button{font:600 .95rem system-ui,sans-serif;border-radius:999px;border:1px solid var(--line);background:none;color:var(--text);padding:9px 16px;cursor:pointer}
+button.go{background:var(--gold);border-color:var(--gold);color:#1b1206}
+button.yes{background:var(--good);border-color:var(--good);color:#04200f}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+li div{min-width:0;flex:1 1 220px}
+li b{display:block;font-size:1.1rem;overflow-wrap:anywhere}
+li small{color:var(--muted)}
+.acts{display:flex;gap:8px;flex:none}
+.msg{color:var(--bad);margin:0}.empty{color:var(--muted);margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Aquarium admin</h1><button id="out" type="button" hidden>Sign out</button></div>
+  <p class="msg" id="msg" role="alert" hidden></p>
+
+  <form class="box" id="login" hidden>
+    <label for="pw">Family password<input id="pw" type="password" autocomplete="current-password"></label>
+    <button class="go" type="submit">Sign in</button>
+  </form>
+
+  <section id="work" hidden>
+    <h2>Names waiting for approval</h2>
+    <p class="empty" id="none">Nothing is waiting right now.</p>
+    <ul id="claims"></ul>
+    <h2 style="margin-top:24px">The fish</h2>
+    <ul id="fish"></ul>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function say(t){$('msg').textContent=t||'';$('msg').hidden=!t}
+async function call(path,data){
+  const r=await fetch(path,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+  const j=await r.json().catch(()=>({ok:false,error:'Something went wrong. Please try again.'}));j.status=r.status;return j;
+}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function ago(at){const m=Math.max(0,Math.round((Date.now()/1000-at)/60));return m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'}
+async function act(btn,path,data){btn.disabled=true;say('');const j=await call(path,data);if(!j.ok)say(j.error);await load()}
+async function load(){
+  const j=await call('/api/admin/state');
+  if(j.status===401){$('login').hidden=false;$('work').hidden=true;$('out').hidden=true;return}
+  if(!j.ok){say(j.error);return}
+  $('login').hidden=true;$('work').hidden=false;$('out').hidden=false;
+  const cl=$('claims');cl.replaceChildren();$('none').hidden=j.claims.length>0;
+  j.claims.forEach(c=>{
+    const li=el('li'),d=el('div');d.append(el('b',c.name),el('small','for the '+c.look.toLowerCase()+' · from '+c.by+' · '+ago(c.at)));
+    const a=el('div',null,'acts'),yes=el('button','Approve','yes'),no=el('button','Reject');yes.type=no.type='button';
+    yes.onclick=()=>act(yes,'/api/admin/claims/'+c.id,{action:'approve'});no.onclick=()=>act(no,'/api/admin/claims/'+c.id,{action:'reject'});
+    a.append(yes,no);li.append(d,a);cl.append(li);
+  });
+  const fl=$('fish');fl.replaceChildren();
+  j.fish.forEach(f=>{
+    const li=el('li'),d=el('div');d.append(el('b',f.name||'Not named yet'),el('small',f.look+(f.by?' · named by '+f.by:'')));li.append(d);
+    if(f.name){const a=el('div',null,'acts'),rm=el('button','Remove name');rm.type='button';
+      rm.onclick=()=>{if(rm.dataset.sure){act(rm,'/api/admin/fish/'+f.id+'/clear-name',{})}else{rm.dataset.sure=1;rm.textContent='Tap again to remove'}};a.append(rm);li.append(a)}
+    fl.append(li);
+  });
+}
+$('login').addEventListener('submit',async e=>{e.preventDefault();say('');const j=await call('/api/admin/login',{password:$('pw').value});$('pw').value='';if(!j.ok){say(j.error);return}load()});
+$('out').addEventListener('click',async()=>{await call('/api/admin/logout',{});load()});
+load();
+</script>
+</body>
+</html>

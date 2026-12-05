@@ -6,15 +6,19 @@ A family website for a 580 L fancy goldfish tank (Minjiang MJ4-LC1800AW-9A, 175 
 The owner is not a developer. Explain steps in plain language, give exact clicks for dashboard work, and never ask for passwords or API keys in chat. Secrets go into Cloudflare or GitHub settings pages only.
 
 ## Where things live
-- `public/` is the whole site. Cloudflare Pages serves it as is. No build command, output directory `public`.
+- `public/` is the website. Cloudflare serves it as is; there is no build step.
+- `src/index.js` is the backend Worker: `/api/fish`, `/api/claims`, and `/api/admin/*`. It creates its own tables on first run.
+- `public/admin.html` is the family's admin page, at `/admin`.
+- `wrangler.jsonc` holds the Cloudflare settings (site folder, database, domains).
 - `public/index.html` is the 3D tank: one file, three.js r128 from cdnjs plus OrbitControls from jsDelivr.
 - `public/body.jpg`, `public/pearl.jpg` are fish skin textures. `public/img/` holds card photos.
 - `docs/PLAN.md` is the plan and current status. Update it when a step is finished.
 
 ## Hosting decisions (settled)
 - Domain: thecatalanoaquarium.com, bought through Cloudflare.
-- Site: Cloudflare Pages, connected to this repo. Pushes to `main` publish.
-- Backend (not built yet): Cloudflare Worker or Pages Functions, D1 for data, R2 for photos.
+- Site: one Cloudflare Worker named `catalano-aquarium` with static assets, connected to this repo. Pushes to `main` deploy with `npx wrangler deploy`.
+- Backend: the same Worker. D1 database `catalano-aquarium` (binding `DB`) for fish and naming requests. R2 for photos is not built yet.
+- The only secret is `ADMIN_PASSWORD`, set in the Cloudflare dashboard. Admin sessions are a signed cookie derived from it.
 - Snap-and-identify (not built yet): Google Gemini free tier, key stored as a Cloudflare secret, billing left off.
 - Everything visitors submit (names, photos) goes to a pending queue that the family approves on a password-protected admin page.
 
@@ -22,8 +26,9 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 - One unit is 10 cm. Tank constants `TW`, `TH`, `TD`, `WL` are at the top of the script.
 - Fish are built by `makeFish(cfg)` from entries in `KINDS`: body profile curves (`HY`, `HZ`, `CY`), fin colours, tail length, and a skin image projected from the side (u runs tail to nose, v runs belly to back).
 - `school` is the list of live fish. Each has `pos`, `yaw`, `pitch`, and display fields (`id`, `look`, `kind`, `name`, `by`, `photo`).
-- Names are currently saved in `localStorage` only (key `catalano-names`). This is a placeholder until the backend exists.
-- "Steve Gills" on the calico is a placeholder name, shown with a "Placeholder name" badge.
+- Names load from `/api/fish`. A visitor's name goes to `/api/claims` and waits as pending until approved at `/admin`.
+- "Steve Gills" on the calico is a placeholder name seeded in the database, shown with a "Placeholder name" badge while it has no "named by". Remove it at `/admin` to open that fish for naming.
+- To test locally: put `ADMIN_PASSWORD=...` in `.dev.vars` (not committed) and run `npx wrangler dev`.
 
 ## The fish (5 so far, bought 5 Dec 2026)
 | id | Variety | Look | In 3D tank |

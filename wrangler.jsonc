@@ -1,0 +1,17 @@
+{
+  // Cloudflare settings for the site. Pushes to main deploy with `npx wrangler deploy`.
+  "name": "catalano-aquarium",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  // The website itself: everything in public/ is served as is.
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  // The database for fish names and naming requests. Wrangler creates it on the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "catalano-aquarium" }],
+  // The site's addresses. These match what is set in the Cloudflare dashboard.
+  "routes": [
+    { "pattern": "thecatalanoaquarium.com", "custom_domain": true },
+    { "pattern": "www.thecatalanoaquarium.com", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

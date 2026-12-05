@@ -52,6 +52,8 @@ input{font:inherit;color:var(--text);background:#061827;border:1px solid var(--l
 form button{font:600 1rem var(--body);background:var(--gold);color:#1b1206;border:0;border-radius:999px;padding:10px 16px;cursor:pointer}
 .err{color:#ff9a9a;font-size:.85rem}
 .note{color:var(--muted);font-size:.8rem}
+.thanks{background:rgba(87,211,155,.12);border:1px solid #57d39b;border-radius:12px;padding:10px 14px}
+form button:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -75,9 +77,10 @@ form button{font:600 1rem var(--body);background:var(--gold);color:#1b1206;borde
       <label for="f-by">Your name<input id="f-by" maxlength="24" autocomplete="off"></label>
     </div>
     <p class="err" id="f-err" hidden></p>
-    <button type="submit">Save name</button>
-    <p class="note">Test version: the name is saved on this device only.</p>
+    <button type="submit" id="f-send">Send name</button>
+    <p class="note">Names show up once the family approves them.</p>
   </form>
+  <p class="thanks" id="thanks" role="status" hidden></p>
   <p id="c-blurb"></p>
   <p class="spot"><b>How to spot me</b><span id="c-spot"></span></p>
   <dl>
@@ -341,10 +344,9 @@ function swim(F,dt){
 
 // ---------- who's who ----------
 const $=id=>document.getElementById(id);
-let saved={};try{saved=JSON.parse(localStorage.getItem('catalano-names')||'{}')||{}}catch(e){}
 Object.assign(school[0],{id:'pearl',look:'Orange and white pearlscale',kind:'Pearlscale goldfish',photo:'img/orangewhite.jpg',size:'5–7 cm',adult:'About 15 cm',
   blurb:'Round, golf-ball body. Each scale is domed, so the fish looks like it is covered in rows of pearls.',spot:'White body with orange patches along the back, like a tiny koi.',
-  name:(saved.pearl||{}).name||'',by:(saved.pearl||{}).by||''});
+  name:'',by:''});
 Object.assign(school[1],{id:'calico',look:'Calico fantail',kind:'Fantail goldfish',photo:'img/calico.jpg',size:'5–6 cm',adult:'15–20 cm',
   blurb:'Egg-shaped body and a split double tail. One of the hardiest fancy goldfish, and a good first fancy.',spot:'The only fish with black on it. Dark back and face, white tail.',
   name:'Steve Gills',by:'',sample:true});
@@ -355,14 +357,29 @@ function fillCard(F){
   $('c-badge').textContent=F.name?(F.sample?'Placeholder name':'Named'):'Not named yet';$('c-badge').className='badge'+(F.name?'':' open');
   $('c-title').textContent=F.name||F.look;$('c-sci').textContent=(F.name?F.look+' · ':'')+F.kind+' · Carassius auratus';
   $('c-by').hidden=!F.by;$('c-by').textContent=F.by?'Named by '+F.by:'';
-  $('nameform').hidden=!!F.name;$('f-err').hidden=true;$('f-name').value='';$('f-by').value='';
+  $('nameform').hidden=!!F.name;$('f-err').hidden=true;$('thanks').hidden=true;$('f-name').value='';$('f-by').value='';
   $('c-blurb').textContent=F.blurb;$('c-spot').textContent=F.spot;$('c-size').textContent=F.size;$('c-adult').textContent=F.adult;
 }
-$('nameform').addEventListener('submit',e=>{
-  e.preventDefault();const F=school[cur],n=$('f-name').value.trim().replace(/\s+/g,' '),by=$('f-by').value.trim().replace(/\s+/g,' '),err=$('f-err');
+// names come from the site's database; a new name waits for the family's approval
+async function loadNames(){
+  try{
+    const j=await (await fetch('/api/fish',{cache:'no-store'})).json();if(!j.ok)return;
+    j.fish.forEach(row=>{const F=school.find(f=>f.id===row.id);if(!F)return;F.name=row.name;F.by=row.by;F.sample=row.name==='Steve Gills'&&!row.by});
+    labels();
+    if(!$('card').hidden&&!$('f-name').value&&!$('f-by').value&&$('thanks').hidden)fillCard(school[cur]);
+  }catch(e){}
+}
+$('nameform').addEventListener('submit',async e=>{
+  e.preventDefault();const F=school[cur],err=$('f-err'),btn=$('f-send'),sorry='Naming is not available right now. Please try again later.';
+  const n=$('f-name').value.trim().replace(/\s+/g,' '),by=$('f-by').value.trim().replace(/\s+/g,' ');
   if(!n||!by){err.textContent=!n?'Type a name for the fish first.':'Add your own name so we know who named it.';err.hidden=false;return}
-  F.name=n;F.by=by;saved[F.id]={name:n,by};try{localStorage.setItem('catalano-names',JSON.stringify(saved))}catch(e){}
-  labels();fillCard(F);
+  btn.disabled=true;err.hidden=true;
+  try{
+    const r=await fetch('/api/claims',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({fishId:F.id,name:n,by})}),j=await r.json().catch(()=>null);
+    if(j&&j.ok){$('nameform').hidden=true;$('thanks').textContent='Thanks, '+by+'! “'+n+'” is waiting for the family to approve it.';$('thanks').hidden=false}
+    else{err.textContent=(j&&j.error)||sorry;err.hidden=false}
+  }catch(x){err.textContent=sorry;err.hidden=false}
+  btn.disabled=false;
 });
 
 // ---------- camera ----------
@@ -382,7 +399,7 @@ function select(i){
   cur=i;follow=true;tw=null;controls.enabled=true;zoomTo=4.2;
   controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.minDistance=1.4;controls.maxDistance=Infinity;controls.enablePan=false;
   school.forEach((F,k)=>F.tag.classList.toggle('sel',k===i));
-  fillCard(school[i]);$('card').hidden=false;$('cap').hidden=true;
+  fillCard(school[i]);$('card').hidden=false;$('cap').hidden=true;loadNames();
 }
 function deselect(){$('card').hidden=true;$('cap').hidden=false;school.forEach(F=>F.tag.classList.remove('sel'));goHome(false)}
 $('close').addEventListener('click',deselect);
@@ -400,7 +417,7 @@ canvas.addEventListener('pointerup',e=>{
   if(hit>=0)select(hit);
 });
 function size(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(!follow)goHome(true)}
-addEventListener('resize',size);labels();size();
+addEventListener('resize',size);labels();size();loadNames();
 
 function frame(ms){
   const t=ms/1000,dt=Math.min(.05,t-last||.016);last=t;
