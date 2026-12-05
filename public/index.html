@@ -128,6 +128,20 @@ dl div{background:rgba(6,24,39,.55);border-radius:10px;padding:8px 10px}
 dt{font-size:.72rem;color:var(--muted)}
 dd{margin:0;font-weight:600;font-size:.9rem;font-variant-numeric:tabular-nums}
 .by{color:var(--muted);font-size:.9rem}
+/* About this variety: quick facts, then sections that open on tap */
+.wiki{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
+dl.facts{grid-template-columns:repeat(2,1fr)}
+.know{background:rgba(255,180,94,.1);border-radius:12px;padding:10px 14px}
+.know b{display:block;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);font-weight:600}
+#w-more{display:flex;flex-direction:column;gap:8px}
+details{background:rgba(6,24,39,.55);border-radius:12px}
+summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px;-webkit-tap-highlight-color:transparent}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';color:var(--gold);font-size:1.3rem;line-height:1;font-weight:400}
+details[open] summary::after{content:'–'}
+details>div{padding:0 14px 14px;display:flex;flex-direction:column;gap:8px;color:#cfe0e8;font-size:.95rem;animation:pop .25s ease-out}
+.src{font-size:.8rem;color:var(--muted)}
+.src a{color:var(--muted);text-underline-offset:3px}
 .x{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(6,24,39,.8);color:var(--text);font-size:1.3rem;line-height:1;cursor:pointer}
 form{display:flex;flex-direction:column;gap:8px;background:rgba(6,24,39,.55);border:1px dashed var(--gold);border-radius:14px;padding:14px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -201,13 +215,20 @@ form button:disabled{opacity:.6}
     <p class="note">Photos show up once the family approves them.</p>
   </form>
   <p class="thanks" id="p-thanks" role="status" hidden></p>
-  <p id="c-blurb"></p>
+  <h3>This fish</h3>
   <p class="spot"><b>How to spot me</b><span id="c-spot"></span></p>
   <dl>
     <div><dt>Bought at</dt><dd id="c-size"></dd></div>
     <div><dt>Grows to</dt><dd id="c-adult"></dd></div>
     <div><dt>Joined</dt><dd>5 Dec 2026</dd></div>
   </dl>
+  <section class="wiki" id="wiki" aria-labelledby="w-title">
+    <h3 id="w-title"></h3>
+    <p id="c-blurb"></p>
+    <dl class="facts" id="w-facts"></dl>
+    <p class="know"><b>Did you know?</b><span id="w-know"></span></p>
+    <div id="w-more"></div>
+  </section>
 </aside>
 <aside class="card kg" id="keeper" hidden aria-labelledby="k-title">
   <button class="x" id="k-close" type="button" aria-label="Close the guide">×</button>
@@ -236,6 +257,7 @@ form button:disabled{opacity:.6}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="fish.js"></script>
+<script src="wiki.js"></script>
 <script>
 const canvas=document.getElementById('stage');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
@@ -446,7 +468,18 @@ function fillCard(F){
   $('c-title').textContent=F.name||F.look;$('c-sci').textContent=(F.name?F.look+' · ':'')+F.kind+' · Carassius auratus';
   $('c-by').hidden=!F.by;$('c-by').textContent=F.by?'Named by '+F.by:'';
   $('nameform').hidden=!!F.name;$('f-err').hidden=true;$('thanks').hidden=true;resetPhoto();fillGallery(F);$('f-name').value='';$('f-by').value='';
-  $('c-blurb').textContent=F.blurb;$('c-spot').textContent=F.spot;$('c-size').textContent=F.size;$('c-adult').textContent=F.adult;
+  $('c-spot').textContent=F.spot;$('c-size').textContent=F.size;$('c-adult').textContent=F.adult;fillWiki(F);
+}
+// the "About this variety" article on a fish's card
+function fillWiki(F){
+  const w=WIKI[VARIETY[F.id]],el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};
+  $('wiki').hidden=!w;if(!w)return;
+  $('w-title').textContent='About the '+w.name;$('c-blurb').textContent=w.intro;
+  $('w-facts').replaceChildren(...w.facts.map(([k,v])=>{const d=el('div');d.append(el('dt',k),el('dd',v));return d}));
+  $('w-know').textContent=w.know[Math.random()*w.know.length|0];
+  const block=(title,paras,sources)=>{const d=el('details'),box=el('div');d.append(el('summary',title),box);paras.forEach(p=>box.append(el('p',p)));
+    if(sources){const s=el('p');s.className='src';s.append('Sources: ');sources.forEach(([t,u],i)=>{const a=el('a',t);a.href=u;a.target='_blank';a.rel='noopener';s.append(a,i<sources.length-1?', ':'')});box.append(s)}return d};
+  $('w-more').replaceChildren(...w.sections.map(([t,p],i)=>block(t,p,i===w.sections.length-1?w.sources:null)),block(STORY.title,STORY.paras,STORY.sources));
 }
 // names come from the site's database; a new name waits for the family's approval
 async function loadNames(){

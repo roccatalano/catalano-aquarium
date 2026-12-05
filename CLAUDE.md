@@ -12,6 +12,7 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 - `wrangler.jsonc` holds the Cloudflare settings (site folder, database, domains).
 - `public/index.html` is the 3D tank: three.js r128 from cdnjs plus OrbitControls from jsDelivr.
 - `public/fish.js` builds the fish models and is shared by the tank and the model editor: `KINDS` (one base model per fish id), `SHAPE` (the per-fish dials), `buildFish(base, shape, skinUrl)` and `bend`.
+- `public/wiki.js` holds the "About this variety" articles shown on each fish's card (`WIKI`, keyed by variety; `VARIETY` maps fish id to variety; `STORY` is the shared goldfish history). Text is written for the site in plain words, with a sources line. Add an article when a new variety arrives.
 - `public/model.html` is the fish model editor at `/model`, linked from admin. It needs the admin sign-in.
 - `public/body.jpg` (calico), `pearl.jpg`, `red.jpg`, `peach.jpg`, `celestial.jpg` are fish skin textures. `public/img/` holds card photos.
 - `docs/PLAN.md` is the plan and current status. Update it when a step is finished.
