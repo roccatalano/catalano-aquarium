@@ -27,6 +27,7 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 - One unit is 10 cm. Tank constants `TW`, `TH`, `TD`, `WL` are at the top of the script.
 - Fish are built by `makeFish(cfg)` from entries in `KINDS`: body profile curves (`HY`, `HZ`, `CY`), fin colours, tail length, and a skin image projected from the side (u runs tail to nose, v runs belly to back).
 - Layout: on an upright phone (`orientation:portrait` and under 700px wide) the tank sits in `#view` across the top and `#panel` underneath holds the fish list and the selected fish's card. On wider screens the tank fills the screen and the list and card overlay it.
+- Zooming in on the whole-tank view (camera closer than 82% of the home distance) adds `zoomed` to `#app`: the list and caption hide and, on an upright phone, the tank fills the screen. Zooming back out, tapping a fish, or the "Show the whole tank" button ends it.
 - `school` is the list of live fish. Each has `pos`, `yaw`, `pitch`, and display fields (`id`, `look`, `kind`, `name`, `by`, `photo`).
 - Names load from `/api/fish`. A visitor's name goes to `/api/claims` and waits as pending until approved at `/admin`.
 - Gallery photos load from `/api/photos`. A visitor's photo is shrunk in the browser, posted to `/api/photos` as a JPEG body with `x-fish` and `x-by` headers, and waits as pending until approved at `/admin`.

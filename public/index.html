@@ -36,6 +36,9 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
 .row span{display:flex;flex-direction:column;line-height:1.25;font-size:.92rem;min-width:0}
 .row b{font-weight:600}
 .row small{color:var(--muted)}
+#unzoom{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:600 .9rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
+/* Zoomed in on the tank: the list and caption step aside */
+#app.zoomed .list,#app.zoomed .cap{display:none}
 /* Upright phone: whole tank across the top, list and cards underneath */
 @media (orientation:portrait) and (max-width:700px){
   #app{display:flex;flex-direction:column}
@@ -46,6 +49,8 @@ body{background:var(--deep);color:var(--text);font:16px/1.45 var(--body);overflo
   .list{position:static;flex-direction:column;overflow:visible;padding:0}
   .row{padding:8px 14px 8px 8px}
   .row img{width:52px;height:52px}
+  #app.zoomed #view{height:100%}
+  #app.zoomed #panel{display:none}
   #panel>.card{position:relative;inset:auto;margin:0;max-width:none;max-height:none;overflow:visible;border-bottom:2px solid var(--gold);border-radius:18px;box-shadow:none;flex:none}
 }
 .tag{position:absolute;left:0;top:0;font:600 .8rem var(--body);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap;cursor:pointer;will-change:transform}
@@ -93,6 +98,7 @@ form button:disabled{opacity:.6}
 <div id="view">
 <canvas id="stage" role="img" aria-label="A 3D model of the family aquarium with five goldfish swimming among driftwood and plants"></canvas>
 <div id="tags"></div>
+<button type="button" id="unzoom" hidden>Show the whole tank</button>
 </div>
 <div id="panel">
 <div class="cap" id="cap">
@@ -511,25 +517,29 @@ $('lb-close').addEventListener('click',closePhoto);$('lb').addEventListener('cli
 
 // ---------- camera ----------
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),V=(x,y,z)=>new THREE.Vector3(x,y,z);
-let tw=null,zoomTo=0;
+let tw=null,zoomTo=0,homeD=0,zoomed=false;
+function fit(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+// Zooming in on the tank hides the list so the tank can use the whole screen
+function setZoomed(z){if(z===zoomed)return;zoomed=z;$('app').classList.toggle('zoomed',z);$('unzoom').hidden=!z;fit()}
 function homePose(){
   const vf=THREE.MathUtils.degToRad(camera.fov)/2,dH=(TH+2.6)/2/Math.tan(vf),dW=(TW+1.4)/2/(Math.tan(vf)*camera.aspect),d=Math.max(dH,dW)+TD/2;
   return{p:V(0,TH/2+.6,d),t:V(0,TH/2+.2,0),d};
 }
-function tankLimits(){const d=homePose().d;controls.minAzimuthAngle=-1;controls.maxAzimuthAngle=1;controls.minDistance=5;controls.maxDistance=d*1.25;controls.enablePan=true}
+function tankLimits(){const d=homePose().d;if(!zoomed)homeD=d;controls.minAzimuthAngle=-1;controls.maxAzimuthAngle=1;controls.minDistance=5;controls.maxDistance=d*1.25;controls.enablePan=true}
 function goHome(jump){
   const h=homePose();follow=false;zoomTo=0;
   if(jump){tankLimits();camera.position.copy(h.p);controls.target.copy(h.t);return}
   controls.enabled=false;tw={p0:camera.position.clone(),t0:controls.target.clone(),p1:h.p,t1:h.t,k:0};
 }
 function select(i){
-  cur=i;follow=true;tw=null;controls.enabled=true;zoomTo=4.2;
+  setZoomed(false);cur=i;follow=true;tw=null;controls.enabled=true;zoomTo=4.2;
   controls.minAzimuthAngle=-Infinity;controls.maxAzimuthAngle=Infinity;controls.minDistance=1.4;controls.maxDistance=Infinity;controls.enablePan=false;
   school.forEach((F,k)=>F.tag.classList.toggle('sel',k===i));
   fillCard(school[i]);$('card').hidden=false;$('cap').hidden=true;$('list').hidden=true;$('panel').scrollTop=0;loadNames();loadPhotos();
 }
 function deselect(){$('card').hidden=true;$('cap').hidden=false;$('list').hidden=false;school.forEach(F=>F.tag.classList.remove('sel'));goHome(false)}
 $('close').addEventListener('click',deselect);
+$('unzoom').addEventListener('click',()=>{setZoomed(false);goHome(false)});
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('lb').hidden)closePhoto();else if(!$('card').hidden)deselect()});
 
 // a quick tap on the canvas picks the nearest fish under the finger
@@ -543,7 +553,7 @@ canvas.addEventListener('pointerup',e=>{
     if(s.front&&d<reach&&d<best){best=d;hit=i}});
   if(hit>=0)select(hit);
 });
-function size(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(!follow)goHome(true)}
+function size(){fit();if(!follow&&!zoomed)goHome(true)}
 addEventListener('resize',size);labels();size();loadNames();loadPhotos();
 
 function frame(ms){
@@ -567,6 +577,7 @@ function frame(ms){
       if(zoomTo){const off=camera.position.clone().sub(T),len=off.length(),nl=len+(zoomTo-len)*.07;camera.position.copy(T).add(off.setLength(nl));if(Math.abs(nl-zoomTo)<.06){zoomTo=0;controls.maxDistance=8}}}
     else d=V(clamp(T.x,-7.5,7.5)-T.x,clamp(T.y,1.5,6.5)-T.y,clamp(T.z,-1,1)-T.z);
     T.add(d);camera.position.add(d);controls.update();
+    if(!follow){const far=camera.position.distanceTo(T);if(!zoomed&&far<homeD*.82)setZoomed(true);else if(zoomed&&far>homeD*.93)setZoomed(false)}
   }
   const dist=camera.position.distanceTo(T);scene.fog.near=follow?dist+1.5:Math.max(1,dist-4);scene.fog.far=scene.fog.near+(follow?16:22);
   renderer.render(scene,camera);
