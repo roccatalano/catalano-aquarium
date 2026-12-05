@@ -25,7 +25,8 @@
 
 ## Phase 4: Fish
 - [ ] Videos of the four remaining fish, plus head and whole body of the orange-and-white pearlscale
-- [ ] All five fish skinned and swimming
+- [x] All five fish swimming in the 3D tank
+- [ ] Better skins for all five from side-on videos (the red, peach and celestial skins come from small, rough photo cutouts)
 - [ ] Body shapes for common fancy goldfish varieties, so new fish can be added from the admin page
 
 ## Phase 5: Visitor features

@@ -11,7 +11,7 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 - `public/admin.html` is the family's admin page, at `/admin`.
 - `wrangler.jsonc` holds the Cloudflare settings (site folder, database, domains).
 - `public/index.html` is the 3D tank: one file, three.js r128 from cdnjs plus OrbitControls from jsDelivr.
-- `public/body.jpg`, `public/pearl.jpg` are fish skin textures. `public/img/` holds card photos.
+- `public/body.jpg` (calico), `pearl.jpg`, `red.jpg`, `peach.jpg`, `celestial.jpg` are fish skin textures. `public/img/` holds card photos.
 - `docs/PLAN.md` is the plan and current status. Update it when a step is finished.
 
 ## Hosting decisions (settled)
@@ -37,9 +37,9 @@ The owner is not a developer. Explain steps in plain language, give exact clicks
 |---|---|---|---|
 | calico | Fantail | Black, orange and white | Yes, skinned from a photo |
 | pearl | Pearlscale | White with orange patches | Yes, skinned from a video frame (head is filled in plain) |
-| red | Fantail | Solid red-orange | Not yet |
-| peach | Pearlscale | Pale peach | Not yet |
-| celestial | Celestial eye | Slim orange, no dorsal fin | Not yet |
+| red | Fantail | Solid red-orange | Yes, rough skin from a small photo cutout |
+| peach | Pearlscale | Pale peach | Yes, rough skin from a small photo cutout |
+| celestial | Celestial eye | Slim orange, no dorsal fin | Yes, rough skin; no dorsal fin (`dorsalH: 0`), upturned eyes (`eyeUp`) |
 
 Which fish is which variety was judged from photos and is unconfirmed, especially the solid red one.
 
